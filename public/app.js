@@ -1,7 +1,11 @@
 /* =========================================================================
-   LIVE FPL ENDPOINT CONFIGURATION (CLOUDFLARE PAGES FUNCTIONS /api/fpl)
+   LIVE FPL ENDPOINT CONFIGURATION (NO DEFAULT TEAM ID)
    ========================================================================= */
-const FPL_BASE = "/api/fpl";
+// fantasy.premierleague.com sends no CORS headers, so the browser calls this site's own
+// /api/* routes and the Cloudflare Worker (src/worker.js) forwards them to the FPL API.
+const API_BASE = "/api";
+
+const SESSION_KEY = "fpl.session"; // { teamId, leagueId } kept in localStorage, never in the URL
 
 const appState = {
   teamId: null,
@@ -9,10 +13,11 @@ const appState = {
   selectedLeagueId: null,
   standingsView: "Standard View",
   activePitchView: false,
-  oppPitchView: true,
+  oppPitchView: false,
   selectedOpponentId: null,
   col3Mode: "opponent",
   bottomSubTab: "other",
+  expandedFixtureId: null,
 
   // Live FPL API caches
   bootstrap: null,
@@ -26,41 +31,26 @@ const appState = {
   oppPicksData: null,
   livePlayersById: new Map(),
   standingsData: null,
-  leagueEntryDetails: new Map(), // entryId -> { cap, chip, inPlay, toStart, gwNet }
   fixtures: []
 };
 
 /* =========================================================================
-   FETCH & OFFICIAL FPL SHIRT HELPERS
+   FETCH HELPER FOR FPL ENDPOINTS
    ========================================================================= */
 async function fetchFplJson(endpointPath) {
   const cleanPath = endpointPath.startsWith("/") ? endpointPath : `/${endpointPath}`;
-  const res = await fetch(`${FPL_BASE}${cleanPath}`, {
+  const res = await fetch(`${API_BASE}${cleanPath}`, {
     headers: { Accept: "application/json" }
   });
   if (!res.ok) {
     throw new Error(`FPL API ${res.status} on ${cleanPath}`);
   }
+  const type = res.headers.get("content-type") || "";
+  if (!type.includes("json")) {
+    // A plain static host answers unknown paths with index.html instead of JSON.
+    throw new Error(`${API_BASE} is not being served by the Worker (got ${type || "no content type"}). Run it with "npm run dev" or deploy it to Cloudflare Pages.`);
+  }
   return res.json();
-}
-
-function getOfficialShirtUrl(teamCode, isGoalkeeper = false) {
-  if (!teamCode) return "";
-  const suffix = isGoalkeeper ? `${teamCode}_1-66.png` : `${teamCode}-66.png`;
-  return `https://fantasy.premierleague.com/dist/img/shirts/standard/shirt_${suffix}`;
-}
-
-function renderOfficialJerseyHtml(teamCode, isGoalkeeper = false, sizeClass = "w-5 h-5") {
-  const url = getOfficialShirtUrl(teamCode, isGoalkeeper);
-  const fallbackFill = isGoalkeeper ? "#eab308" : "#dc2626";
-  return `
-    <img
-      src="${url}"
-      alt="Kit"
-      class="${sizeClass} object-contain inline-block shrink-0"
-      onerror="this.onerror=null;this.src='data:image/svg+xml;utf8,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22><path d=%22M6 4L2 8l3 3 2-1.5V20h10V9.5L19 11l3-3-4-4-3 2c-1.2.8-4.8.8-6 0L6 4z%22 fill=%22${encodeURIComponent(fallbackFill)}%22 stroke=%22%23111%22 stroke-width=%221.5%22/></svg>';"
-    />
-  `;
 }
 
 function showToast(msg) {
@@ -93,7 +83,7 @@ function focusTeamIdInput() {
 }
 
 /* =========================================================================
-   LOGIN & TEAM ID ENTRY
+   LOGIN & TEAM ID ENTRY (STRICTLY REQUIRES AN ENTERED TEAM ID)
    ========================================================================= */
 async function handleTeamIdSubmit() {
   const input = document.getElementById("team-id-input");
@@ -140,7 +130,7 @@ async function handleTeamNameSubmit() {
 async function loadUserByTeamId(teamId, preferredLeagueId = null, preferredGw = null) {
   const btn = document.getElementById("login-go-btn");
   if (btn) btn.disabled = true;
-  showToast(`Loading Team #${teamId} from FPL API...`);
+  showToast("Loading your team...");
 
   try {
     if (!appState.bootstrap) {
@@ -193,20 +183,17 @@ async function loadUserByTeamId(teamId, preferredLeagueId = null, preferredGw = 
     document.getElementById("dashboard-view").classList.remove("hidden");
 
     renderAllDashboardPanels();
+    // Keep the IDs out of the address bar; remember the session locally so a reload stays signed in.
     try {
-      const hashParts = [`team=${encodeURIComponent(appState.teamId)}`];
-      if (appState.selectedLeagueId) hashParts.push(`league=${encodeURIComponent(appState.selectedLeagueId)}`);
-      if (appState.gw) hashParts.push(`gw=${encodeURIComponent(appState.gw)}`);
-      window.location.hash = hashParts.join("&");
+      localStorage.setItem(SESSION_KEY, JSON.stringify({ teamId: appState.teamId, leagueId: appState.selectedLeagueId }));
+      window.history.replaceState(null, "", window.location.pathname + window.location.search);
     } catch (_) {}
 
     showToast(`Loaded ${entryData.name} (${entryData.player_first_name} ${entryData.player_last_name})`);
   } catch (err) {
     console.error(err);
-    setLoginError(
-      `Could not load Team ID "${teamId}". Verify the ID exists on FPL and that /api/fpl is active.`
-    );
-    showToast(`Failed to load Team #${teamId}`);
+    setLoginError(`Could not load Team ID "${teamId}": ${err.message}`);
+    showToast("Could not load that team");
   } finally {
     if (btn) btn.disabled = false;
   }
@@ -233,10 +220,6 @@ async function loadGameweekAndLeagueData() {
   appState.livePlayersById = new Map((liveRes.elements || []).map((el) => [el.id, el]));
   appState.fixtures = fixturesRes || [];
   appState.standingsData = standingsRes || null;
-  appState.leagueEntryDetails.clear();
-
-  // Hydrate mini-league managers' Captain, Chip, In Play, To Start, and GW Net
-  await hydrateMiniLeagueDetails();
 
   if (appState.selectedOpponentId) {
     try {
@@ -245,79 +228,6 @@ async function loadGameweekAndLeagueData() {
       appState.oppPicksData = null;
     }
   }
-}
-
-async function hydrateMiniLeagueDetails() {
-  const results = (appState.standingsData && appState.standingsData.standings && appState.standingsData.standings.results) || [];
-  if (!results.length || !appState.gw) return;
-
-  const fixtureByTeam = new Map();
-  appState.fixtures.forEach((f) => {
-    fixtureByTeam.set(f.team_h, f);
-    fixtureByTeam.set(f.team_a, f);
-  });
-
-  // Fetch picks for top 25 visible managers in parallel
-  const slice = results.slice(0, 25);
-  await Promise.all(
-    slice.map(async (row) => {
-      try {
-        const pData = String(row.entry) === String(appState.teamId) && appState.picksData
-          ? appState.picksData
-          : await fetchFplJson(`/entry/${row.entry}/event/${appState.gw}/picks/`);
-
-        const starters = (pData.picks || []).filter((p) => p.position <= 11);
-        const capPick = starters.find((p) => p.is_captain) || (pData.picks || []).find((p) => p.is_captain);
-        const capEl = capPick ? appState.elementsById.get(capPick.element) : null;
-
-        let inPlay = 0;
-        let toStart = 0;
-
-        starters.forEach((pk) => {
-          const el = appState.elementsById.get(pk.element);
-          if (!el) return;
-          const fix = fixtureByTeam.get(el.team);
-          if (!fix) return;
-          if (fix.started && !fix.finished && !fix.finished_provisional) {
-            inPlay += 1;
-          } else if (!fix.started) {
-            toStart += 1;
-          }
-        });
-
-        const hist = pData.entry_history || {};
-        const gwNet = typeof hist.points === "number"
-          ? hist.points - (hist.event_transfers_cost || 0)
-          : row.event_total;
-
-        appState.leagueEntryDetails.set(String(row.entry), {
-          cap: capEl ? capEl.web_name : "-",
-          chip: pData.active_chip ? formatChipShort(pData.active_chip) : null,
-          inPlay,
-          toStart,
-          gwNet
-        });
-      } catch (_) {
-        appState.leagueEntryDetails.set(String(row.entry), {
-          cap: "-",
-          chip: null,
-          inPlay: 0,
-          toStart: 0,
-          gwNet: row.event_total
-        });
-      }
-    })
-  );
-}
-
-function formatChipShort(chipName) {
-  const map = {
-    wildcard: "WC",
-    freehit: "FH",
-    bboost: "BB",
-    "3xc": "TC"
-  };
-  return map[chipName] || chipName.toUpperCase();
 }
 
 function populateGwSelector(events) {
@@ -341,6 +251,10 @@ function switchToLanding() {
 
   document.getElementById("dashboard-view").classList.add("hidden");
   document.getElementById("landing-view").classList.remove("hidden");
+  try {
+    localStorage.removeItem(SESSION_KEY);
+    window.history.replaceState(null, "", window.location.pathname + window.location.search);
+  } catch (_) {}
   const input = document.getElementById("team-id-input");
   if (input) {
     input.value = "";
@@ -362,11 +276,11 @@ function copyShareLink() {
   if (navigator.clipboard && navigator.clipboard.writeText) {
     navigator.clipboard.writeText(url).catch(() => {});
   }
-  showToast(`Copied link for Team #${appState.teamId}`);
+  showToast("Copied share link");
 }
 
 /* =========================================================================
-   MINI-LEAGUE SELECTOR & RICH STANDINGS TABLE
+   MINI-LEAGUE SELECTOR & STANDINGS (FROM FPL LEAGUES API)
    ========================================================================= */
 function getUserLeagues() {
   const classic = (appState.entry && appState.entry.leagues && appState.entry.leagues.classic) || [];
@@ -386,7 +300,7 @@ function renderLeagueDropdownList() {
   if (!container) return;
 
   const leagues = getUserLeagues();
-  if (ownerLabel) ownerLabel.textContent = `Leagues for Team #${appState.teamId || "-"} (${leagues.length})`;
+  if (ownerLabel) ownerLabel.textContent = `Your leagues (${leagues.length})`;
   if (gwTag) gwTag.textContent = `GW ${appState.gw || "-"}`;
 
   if (!leagues.length) {
@@ -408,7 +322,6 @@ function renderLeagueDropdownList() {
       >
         <div class="min-w-0">
           <div class="font-bold truncate">${escapeHtml(lg.name)}</div>
-          <div class="text-[10.5px] ${isSelected ? "text-blue-100" : "text-gray-400"}">League ID: ${lg.id}</div>
         </div>
         <div class="text-right shrink-0">
           <div class="font-bold text-[11.5px]">${rankDisplay}</div>
@@ -470,13 +383,12 @@ function renderStandingsTable() {
   const results = (appState.standingsData && appState.standingsData.standings && appState.standingsData.standings.results) || [];
 
   const leagueName = (standingsLeagueInfo && standingsLeagueInfo.name) || (activeLeague && activeLeague.name) || "League";
-  const leagueId = (standingsLeagueInfo && standingsLeagueInfo.id) || (activeLeague && activeLeague.id) || "-";
   const userRank = activeLeague && activeLeague.entry_rank ? `#${Number(activeLeague.entry_rank).toLocaleString()}` : "-";
 
   if (titleEl) titleEl.textContent = leagueName;
   if (leagueBtnLabel) leagueBtnLabel.textContent = leagueName;
   if (leagueRankBadge) leagueRankBadge.textContent = userRank;
-  if (subEl) subEl.textContent = `ID: ${leagueId} • ${results.length} Managers`;
+  if (subEl) subEl.textContent = `${results.length} managers shown`;
 
   const view = appState.standingsView;
 
@@ -501,57 +413,17 @@ function renderStandingsTable() {
     return;
   }
 
-  if (view === "Compact View") {
-    thead.innerHTML = `
-      <tr>
-        <th class="text-left pl-2">#</th>
-        <th class="text-left">Team / Manager</th>
-        <th class="text-center">Cap</th>
-        <th class="text-right">GW Net</th>
-        <th class="text-right pr-2">Total</th>
-      </tr>
-    `;
-    tbody.innerHTML = results.map((row) => {
-      const isUser = String(row.entry) === String(appState.teamId);
-      const isOpp = String(row.entry) === String(appState.selectedOpponentId);
-      const rowClass = isUser ? "active-manager-row" : (isOpp ? "opponent-selected-row" : "");
-      const details = appState.leagueEntryDetails.get(String(row.entry)) || { cap: "-", gwNet: row.event_total };
-
-      return `
-        <tr class="${rowClass} cursor-pointer" onclick="selectOpponent('${row.entry}')">
-          <td class="pl-2 font-semibold">
-            <div class="flex items-center gap-1">
-              <span>${row.rank}</span>
-              ${renderMoveArrow(row.rank, row.last_rank)}
-            </div>
-          </td>
-          <td>
-            <div class="font-bold text-white leading-tight truncate max-w-[130px] hover:underline">${escapeHtml(row.entry_name)}</div>
-            <div class="text-[10.5px] text-gray-300 leading-tight truncate max-w-[130px] hover:underline">${escapeHtml(row.player_name)}</div>
-          </td>
-          <td class="text-center text-[11px] text-gray-200">${escapeHtml(details.cap)}</td>
-          <td class="text-right font-semibold">${details.gwNet}</td>
-          <td class="text-right pr-2 font-bold text-white">${row.total}</td>
-        </tr>
-      `;
-    }).join("");
-    return;
-  }
-
-  // Rich Standard / Season View with Captain, Chip, In Play, To Start, GW Net, Total
   thead.innerHTML = `
     <tr>
       <th class="text-left pl-2">#</th>
-      <th class="text-left">Captain / Chip</th>
-      <th class="text-center leading-tight">In<br/>Play</th>
-      <th class="text-center leading-tight">To<br/>Start</th>
-      <th class="text-right leading-tight">GW<br/>Net</th>
+      <th class="text-left">Team / Manager</th>
+      <th class="text-right">GW</th>
       <th class="text-right pr-2">Total</th>
     </tr>
   `;
 
   if (!results.length) {
-    tbody.innerHTML = `<tr><td colspan="6" class="text-center py-4 text-gray-400">No standings available</td></tr>`;
+    tbody.innerHTML = `<tr><td colspan="4" class="text-center py-4 text-gray-400">No standings available</td></tr>`;
     return;
   }
 
@@ -559,13 +431,6 @@ function renderStandingsTable() {
     const isUser = String(row.entry) === String(appState.teamId);
     const isOpp = String(row.entry) === String(appState.selectedOpponentId);
     const rowClass = isUser ? "active-manager-row" : (isOpp ? "opponent-selected-row" : "");
-    const details = appState.leagueEntryDetails.get(String(row.entry)) || {
-      cap: "-",
-      chip: null,
-      inPlay: 0,
-      toStart: 0,
-      gwNet: row.event_total
-    };
 
     return `
       <tr class="${rowClass} cursor-pointer" onclick="selectOpponent('${row.entry}')">
@@ -573,25 +438,15 @@ function renderStandingsTable() {
           <div class="font-bold text-white leading-none">${row.rank}</div>
           <div class="mt-1 leading-none">${renderMoveArrow(row.rank, row.last_rank)}</div>
         </td>
-        <td class="min-w-[135px]">
-          <div
-            onclick="event.stopPropagation(); selectOpponent('${row.entry}')"
-            class="font-bold text-white text-[12px] leading-tight truncate max-w-[155px] hover:underline cursor-pointer"
-            title="Click to open ${escapeHtml(row.entry_name)} Pitch View"
-          >
+        <td class="min-w-[130px]">
+          <div class="font-bold text-white text-[12px] leading-tight truncate max-w-[155px]">
             ${escapeHtml(row.entry_name)}
-            <span class="font-normal text-[11px] ${isUser ? "text-blue-100" : "text-gray-300"}">(${escapeHtml(row.player_name)})</span>
           </div>
-          <div class="flex items-center gap-1.5 mt-0.5 text-[11px] ${isUser ? "text-blue-100" : "text-gray-300"}">
-            <span class="truncate max-w-[95px]">${escapeHtml(details.cap)}</span>
-            ${details.chip ? `<span class="chip-pill">${escapeHtml(details.chip)}</span>` : ""}
+          <div class="text-[11px] leading-tight truncate max-w-[155px] ${isUser ? "text-blue-100" : "text-gray-300"}">
+            ${escapeHtml(row.player_name)}
           </div>
         </td>
-        <td class="text-center text-gray-200">${details.inPlay}</td>
-        <td class="text-center text-gray-200">
-          <span class="cap-badge mr-0.5">C</span>${details.toStart}
-        </td>
-        <td class="text-right font-semibold text-gray-100">${details.gwNet}</td>
+        <td class="text-right font-semibold text-gray-100">${row.event_total}</td>
         <td class="text-right pr-2 font-bold text-white">${row.total}</td>
       </tr>
     `;
@@ -599,7 +454,7 @@ function renderStandingsTable() {
 }
 
 /* =========================================================================
-   ACTIVE MANAGER PANEL & PERSPECTIVE SVG PITCH WITH OFFICIAL JERSEYS
+   ACTIVE MANAGER PANEL & SQUAD (FROM FPL ENTRY, HISTORY & PICKS ENDPOINTS)
    ========================================================================= */
 function getPlayerInfo(elementId) {
   const el = appState.elementsById.get(elementId) || {};
@@ -607,64 +462,17 @@ function getPlayerInfo(elementId) {
   const team = appState.teamsById.get(el.team) || {};
   const posObj = appState.elementTypesById.get(el.element_type) || {};
   const liveStats = live.stats || {};
-  const posShort = posObj.singular_name_short || "MID";
 
   return {
     id: elementId,
     name: el.web_name || `#${elementId}`,
     teamShort: team.short_name || "",
-    teamCode: team.code || el.team_code || 0,
-    pos: posShort,
-    isGoalkeeper: posShort === "GKP",
+    pos: posObj.singular_name_short || "MID",
     pts: typeof liveStats.total_points === "number" ? liveStats.total_points : (el.event_points || 0),
     minutes: liveStats.minutes || 0,
     selectedByPercent: parseFloat(el.selected_by_percent || "0") || 0,
     stats: liveStats
   };
-}
-
-function buildOfficialPitchHtml(players) {
-  const starters = players.filter((p) => !p.isSub);
-  const subs = players.filter((p) => p.isSub);
-  const gkp = starters.filter((p) => p.pos === "GKP");
-  const def = starters.filter((p) => p.pos === "DEF");
-  const mid = starters.filter((p) => p.pos === "MID");
-  const fwd = starters.filter((p) => p.pos === "FWD");
-
-  const renderPitchCard = (p) => {
-    const shirtUrl = getOfficialShirtUrl(p.teamCode, p.isGoalkeeper);
-    const hasPlayed = p.minutes > 0;
-    const ptsText = hasPlayed ? `${p.displayPts} pts` : (p.teamShort || "-");
-    return `
-      <div class="pitch-player-card" title="${escapeHtml(p.name)} (${escapeHtml(p.teamShort)})">
-        <div class="pitch-shirt-wrap">
-          <img
-            src="${shirtUrl}"
-            alt="${escapeHtml(p.name)}"
-            class="pitch-shirt-img"
-            onerror="this.onerror=null;this.src='data:image/svg+xml;utf8,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22><path d=%22M6 4L2 8l3 3 2-1.5V20h10V9.5L19 11l3-3-4-4-3 2c-1.2.8-4.8.8-6 0L6 4z%22 fill=%22%23dc2626%22 stroke=%22%23111%22 stroke-width=%221.5%22/></svg>';"
-          />
-          ${p.isCap ? `<span class="pitch-cap-pin">C</span>` : ""}
-          ${p.isVice ? `<span class="pitch-cap-pin" style="background:#4b5563;">V</span>` : ""}
-        </div>
-        <div class="pitch-name-plate">${escapeHtml(p.name)}</div>
-        <div class="pitch-pts-plate ${hasPlayed ? "live-green" : ""}">${escapeHtml(ptsText)}</div>
-      </div>
-    `;
-  };
-
-  return `
-    <div class="pitch-perspective-wrapper">
-      <div class="pitch-row">${gkp.map(renderPitchCard).join("")}</div>
-      <div class="pitch-row">${def.map(renderPitchCard).join("")}</div>
-      <div class="pitch-row">${mid.map(renderPitchCard).join("")}</div>
-      <div class="pitch-row">${fwd.map(renderPitchCard).join("")}</div>
-    </div>
-    <div class="mt-2 bg-[#23262b] border border-[#3d424a] rounded p-2">
-      <div class="text-[10.5px] font-bold uppercase tracking-wider text-gray-400 mb-1.5">Substitutes Bench</div>
-      <div class="flex justify-around gap-1 overflow-x-auto">${subs.map(renderPitchCard).join("")}</div>
-    </div>
-  `;
 }
 
 function renderActiveTeamPanel() {
@@ -684,8 +492,7 @@ function renderActiveTeamPanel() {
 
   document.getElementById("active-team-title").textContent = fullTeamName;
   document.getElementById("active-team-title").title = fullTeamName;
-  document.getElementById("panel-team-id-badge").textContent = `#${appState.teamId}`;
-  document.getElementById("header-team-id-pill").textContent = `Team ID: #${appState.teamId}`;
+  document.getElementById("header-team-id-pill").textContent = `${fullTeamName} · ${managerName}`;
   document.getElementById("meta-name").textContent = managerName;
 
   const seasonsCount = pastSeasons.length;
@@ -711,10 +518,10 @@ function renderActiveTeamPanel() {
   document.getElementById("meta-gw-rank").textContent = gwRank ? `(GW: ${Number(gwRank).toLocaleString()})` : "";
 
   const activeChip = picksData && picksData.active_chip;
-  const usedChipNames = chipsPlayed.map((c) => formatChipShort(c.name));
+  const usedChipNames = chipsPlayed.map((c) => c.name);
   const chipRowEl = document.getElementById("meta-chip-row");
   chipRowEl.innerHTML = `
-    <span class="chip-pill">${escapeHtml(activeChip ? formatChipShort(activeChip) : "None")}</span>
+    <span class="chip-pill">${escapeHtml(activeChip || "None")}</span>
     <span class="text-[11px] text-gray-300">(Used: ${usedChipNames.length ? escapeHtml(usedChipNames.join(", ")) : "None"})</span>
   `;
 
@@ -757,7 +564,7 @@ function renderActiveTeamPanel() {
       <tr class="${subDividerClass}">
         <td class="pl-2">
           <div class="flex items-center gap-1.5">
-            ${renderOfficialJerseyHtml(p.teamCode, p.isGoalkeeper, "w-4 h-4")}
+            <span class="text-[10px] font-bold px-1 py-0.5 rounded bg-[#1b1d21] text-gray-300">${p.pos}</span>
             <span class="font-semibold text-white text-[12px] truncate max-w-[92px]">${escapeHtml(p.name)}</span>
             ${p.isCap ? `<span class="cap-badge" title="Captain">C</span>` : ""}
             ${p.isVice ? `<span class="cap-badge" title="Vice-Captain">V</span>` : ""}
@@ -771,7 +578,7 @@ function renderActiveTeamPanel() {
   }).join("");
 
   if (appState.activePitchView) {
-    document.getElementById("active-squad-pitch-container").innerHTML = buildOfficialPitchHtml(enrichedPicks);
+    document.getElementById("active-squad-pitch-container").innerHTML = buildPitchHtml(enrichedPicks);
   }
 
   renderBottomSubTabTable(enrichedPicks);
@@ -794,6 +601,44 @@ function toggleActivePitchView() {
     listEl.classList.remove("hidden");
     pitchEl.classList.add("hidden");
   }
+}
+
+function buildPitchHtml(players) {
+  const starters = players.filter((p) => !p.isSub);
+  const subs = players.filter((p) => p.isSub);
+  const gkp = starters.filter((p) => p.pos === "GKP");
+  const def = starters.filter((p) => p.pos === "DEF");
+  const mid = starters.filter((p) => p.pos === "MID");
+  const fwd = starters.filter((p) => p.pos === "FWD");
+
+  const renderCard = (p) => `
+    <div class="flex flex-col items-center bg-[#181a1d]/90 border border-white/20 rounded px-1.5 py-1 min-w-[58px] shadow">
+      <div class="flex items-center gap-0.5">
+        <span class="text-[9px] font-bold text-gray-300">${escapeHtml(p.teamShort)}</span>
+        ${p.isCap ? `<span class="cap-badge">C</span>` : ""}
+        ${p.isVice ? `<span class="cap-badge bg-gray-700">V</span>` : ""}
+      </div>
+      <span class="text-[10px] font-bold text-white truncate max-w-[64px] mt-0.5">${escapeHtml(p.name)}</span>
+      <span class="text-[9.5px] font-extrabold ${p.displayPts > 0 ? "text-[#4ade80]" : "text-gray-300"}">${p.displayPts} pts</span>
+    </div>
+  `;
+
+  return `
+    <div class="pitch-surface space-y-3">
+      <div class="pitch-center-line"></div>
+      <div class="pitch-center-circle"></div>
+      <div class="pitch-box-top"></div>
+      <div class="pitch-box-bottom"></div>
+      <div class="relative z-10 flex justify-center gap-2">${gkp.map(renderCard).join("")}</div>
+      <div class="relative z-10 flex justify-center gap-1.5 flex-wrap">${def.map(renderCard).join("")}</div>
+      <div class="relative z-10 flex justify-center gap-1.5 flex-wrap">${mid.map(renderCard).join("")}</div>
+      <div class="relative z-10 flex justify-center gap-2">${fwd.map(renderCard).join("")}</div>
+    </div>
+    <div class="mt-2 bg-[#23262b] border border-[#3d424a] rounded p-2">
+      <div class="text-[10.5px] font-bold uppercase tracking-wider text-gray-400 mb-1.5">Substitutes Bench</div>
+      <div class="flex justify-between gap-1 overflow-x-auto">${subs.map(renderCard).join("")}</div>
+    </div>
+  `;
 }
 
 function setBottomSubTab(tab) {
@@ -833,12 +678,7 @@ function renderBottomSubTabTable(currentPicks = []) {
     const subMetric = appState.bottomSubTab === "other" ? `${imp}% Sel` : `Form ${el.form}`;
     return `
       <tr>
-        <td class="pl-2">
-          <div class="flex items-center gap-1.5">
-            ${renderOfficialJerseyHtml(info.teamCode, info.isGoalkeeper, "w-4 h-4")}
-            <span class="font-semibold text-white text-[12px]">${escapeHtml(info.name)}</span>
-          </div>
-        </td>
+        <td class="pl-2 font-semibold text-white text-[12px]">${escapeHtml(info.name)} <span class="text-[10px] text-gray-400">(${escapeHtml(info.teamShort)})</span></td>
         <td class="text-gray-300 text-[11px]">${escapeHtml(subMetric)}</td>
         <td class="text-right font-bold text-white">${info.pts}</td>
         <td class="text-right pr-2">${renderImpactBar(imp)}</td>
@@ -848,30 +688,15 @@ function renderBottomSubTabTable(currentPicks = []) {
 }
 
 /* =========================================================================
-   COLUMN 3: CLICK TEAM / MANAGER NAME -> OPENS PITCH VIEW OF THAT TEAM
+   COLUMN 3: OPPONENT COMPARISON & MORE STATS
    ========================================================================= */
 async function selectOpponent(entryId) {
   appState.selectedOpponentId = String(entryId);
   appState.col3Mode = "opponent";
-  // Automatically open the team in Pitch View when clicked from the league table
-  appState.oppPitchView = true;
-  const toggle = document.getElementById("opp-pitch-toggle");
-  if (toggle) {
-    toggle.classList.add("active");
-    toggle.setAttribute("aria-checked", "true");
-  }
-
   renderStandingsTable();
-  const titleEl = document.getElementById("opponent-panel-title");
-  const areaEl = document.getElementById("col3-content-area");
-  if (titleEl) titleEl.textContent = "Loading squad...";
-  if (areaEl) areaEl.innerHTML = `<div class="text-gray-300 py-4 text-center">Loading official jerseys &amp; pitch view...</div>`;
-
   if (appState.gw) {
     try {
-      appState.oppPicksData = String(entryId) === String(appState.teamId) && appState.picksData
-        ? appState.picksData
-        : await fetchFplJson(`/entry/${entryId}/event/${appState.gw}/picks/`);
+      appState.oppPicksData = await fetchFplJson(`/entry/${entryId}/event/${appState.gw}/picks/`);
     } catch (_) {
       appState.oppPicksData = null;
     }
@@ -882,10 +707,8 @@ async function selectOpponent(entryId) {
 function toggleOppPitchView() {
   appState.oppPitchView = !appState.oppPitchView;
   const toggle = document.getElementById("opp-pitch-toggle");
-  if (toggle) {
-    toggle.classList.toggle("active", appState.oppPitchView);
-    toggle.setAttribute("aria-checked", String(appState.oppPitchView));
-  }
+  toggle.classList.toggle("active", appState.oppPitchView);
+  toggle.setAttribute("aria-checked", String(appState.oppPitchView));
   renderCol3Panel();
 }
 
@@ -903,13 +726,7 @@ function setCol3Mode(mode) {
 function renderCol3Panel() {
   const titleEl = document.getElementById("opponent-panel-title");
   const areaEl = document.getElementById("col3-content-area");
-  const toggleEl = document.getElementById("opp-pitch-toggle");
   if (!titleEl || !areaEl) return;
-
-  if (toggleEl) {
-    toggleEl.classList.toggle("active", appState.oppPitchView);
-    toggleEl.setAttribute("aria-checked", String(appState.oppPitchView));
-  }
 
   const results = (appState.standingsData && appState.standingsData.standings && appState.standingsData.standings.results) || [];
 
@@ -951,10 +768,7 @@ function renderCol3Panel() {
       const info = getPlayerInfo(el.id);
       return `
         <div class="flex justify-between bg-[#23262b] px-2.5 py-1.5 rounded border border-[#353941]">
-          <span class="font-semibold text-white flex items-center gap-1.5">
-            ${renderOfficialJerseyHtml(info.teamCode, info.isGoalkeeper, "w-4 h-4")}
-            ${escapeHtml(info.name)}
-          </span>
+          <span class="font-semibold text-white">${escapeHtml(info.name)}</span>
           <span class="font-bold text-[#3ea6ff]">${el.selected_by_percent}%</span>
         </div>
       `;
@@ -965,14 +779,13 @@ function renderCol3Panel() {
   const oppRow = results.find((r) => String(r.entry) === String(appState.selectedOpponentId));
   if (!oppRow) {
     titleEl.textContent = "Select Team";
-    areaEl.innerHTML = `<div class="text-gray-300">Click on any team name or manager in the league table to view their pitch lineup and official jerseys.</div>`;
+    areaEl.innerHTML = `<div class="text-gray-300">Click on a team from your league to compare with your own team.</div>`;
     return;
   }
 
   const userRow = results.find((r) => String(r.entry) === String(appState.teamId));
   const diff = userRow ? oppRow.total - userRow.total : null;
   const diffBadge = diff === null ? "" : (diff >= 0 ? `+${diff} pts ahead` : `${diff} pts behind`);
-  const details = appState.leagueEntryDetails.get(String(oppRow.entry)) || {};
 
   titleEl.textContent = oppRow.entry_name;
 
@@ -995,13 +808,10 @@ function renderCol3Panel() {
           ${diffBadge ? `<span class="text-[11px] px-1.5 py-0.5 rounded font-bold shrink-0 ${diff >= 0 ? "bg-[#2e8b3c] text-white" : "bg-[#555960] text-gray-100"}">${diffBadge}</span>` : ""}
         </div>
         <div class="text-[11.5px] text-gray-300">Manager: <strong class="text-white">${escapeHtml(oppRow.player_name)}</strong></div>
-        <div class="text-[11.5px] text-gray-300">
-          Rank: <strong class="text-white">#${oppRow.rank}</strong> • GW Net: <strong class="text-[#3ea6ff]">${details.gwNet ?? oppRow.event_total}</strong> • Total: <strong class="text-white">${oppRow.total}</strong>
-          ${details.chip ? `<span class="chip-pill ml-1">${escapeHtml(details.chip)}</span>` : ""}
-        </div>
+        <div class="text-[11.5px] text-gray-300">Rank: <strong class="text-white">#${oppRow.rank}</strong> • GW: <strong class="text-[#3ea6ff]">${oppRow.event_total}</strong> • Total: <strong class="text-white">${oppRow.total}</strong></div>
       </div>
 
-      ${appState.oppPitchView && oppPicks.length ? buildOfficialPitchHtml(oppPicks) : `
+      ${appState.oppPitchView && oppPicks.length ? buildPitchHtml(oppPicks) : `
         <div class="overflow-x-auto border border-[#3d424a] rounded">
           <table class="dense-table">
             <thead>
@@ -1012,15 +822,10 @@ function renderCol3Panel() {
               </tr>
             </thead>
             <tbody>
-              ${oppPicks.map((p) => `
-                <tr class="${p.isSub ? "bg-[#23262b] border-t border-[#4b515c]" : ""}">
-                  <td class="pl-2 font-semibold text-white">
-                    <div class="flex items-center gap-1.5">
-                      ${renderOfficialJerseyHtml(p.teamCode, p.isGoalkeeper, "w-4 h-4")}
-                      <span>${escapeHtml(p.name)}</span>
-                    </div>
-                  </td>
-                  <td class="text-gray-300 text-[11px]">${p.isCap ? "Captain" : (p.isVice ? "Vice" : (p.isSub ? "Bench" : p.pos))}</td>
+              ${oppPicks.slice(0, 11).map((p) => `
+                <tr>
+                  <td class="pl-2 font-semibold text-white">${escapeHtml(p.name)}</td>
+                  <td class="text-gray-300 text-[11px]">${p.isCap ? "Captain" : (p.isVice ? "Vice" : p.pos)}</td>
                   <td class="text-right pr-2 font-bold text-white">${p.displayPts}</td>
                 </tr>
               `).join("")}
@@ -1033,7 +838,7 @@ function renderCol3Panel() {
 }
 
 /* =========================================================================
-   COLUMN 4: MY FEED & FIXTURES
+   COLUMN 4: MY FEED & FIXTURES (FROM FPL LIVE & FIXTURES ENDPOINTS)
    ========================================================================= */
 function renderImpactBar(imp) {
   const absVal = Math.min(100, Math.abs(imp));
@@ -1061,7 +866,7 @@ function renderFeedAndMatches() {
 
   const activeLeague = getActiveLeagueMeta();
   if (summaryEl) {
-    summaryEl.innerHTML = `Team <strong>#${appState.teamId}</strong> • GW <strong>${appState.gw}</strong>${activeLeague ? ` • League: <strong>${escapeHtml(activeLeague.name)}</strong>` : ""}`;
+    summaryEl.innerHTML = `<strong>${escapeHtml(appState.entry && appState.entry.name)}</strong> • GW <strong>${appState.gw}</strong>${activeLeague ? ` • League: <strong>${escapeHtml(activeLeague.name)}</strong>` : ""}`;
   }
 
   const pickedIds = new Set(((appState.picksData && appState.picksData.picks) || []).map((p) => p.element));
@@ -1200,14 +1005,35 @@ function renderAllDashboardPanels() {
 
 document.addEventListener("DOMContentLoaded", () => {
   initTooltips();
+
+  let teamParam = null;
+  let leagueParam = null;
+  let gwParam = null;
+
+  // 1) A shared link (#team=...&league=...&gw=...)
   const hash = window.location.hash.replace(/^#/, "");
   if (hash) {
     const params = new URLSearchParams(hash);
-    const teamParam = params.get("team");
-    const leagueParam = params.get("league");
-    const gwParam = params.get("gw");
-    if (teamParam && /^\d+$/.test(teamParam)) {
-      loadUserByTeamId(teamParam, leagueParam, gwParam ? parseInt(gwParam, 10) : null);
-    }
+    teamParam = params.get("team");
+    leagueParam = params.get("league");
+    gwParam = params.get("gw");
+    try {
+      window.history.replaceState(null, "", window.location.pathname + window.location.search);
+    } catch (_) {}
+  }
+
+  // 2) Otherwise the session saved by the last sign-in
+  if (!teamParam) {
+    try {
+      const saved = JSON.parse(localStorage.getItem(SESSION_KEY));
+      if (saved) {
+        teamParam = saved.teamId;
+        leagueParam = saved.leagueId;
+      }
+    } catch (_) {}
+  }
+
+  if (teamParam && /^\d+$/.test(String(teamParam))) {
+    loadUserByTeamId(String(teamParam), leagueParam, gwParam ? parseInt(gwParam, 10) : null);
   }
 });
