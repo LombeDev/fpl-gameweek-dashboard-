@@ -5,6 +5,8 @@
 // /api/* routes and the Cloudflare Worker (src/worker.js) forwards them to the FPL API.
 const API_BASE = "/api";
 
+const SESSION_KEY = "fpl.session"; // { teamId, leagueId } kept in localStorage, never in the URL
+
 const appState = {
   teamId: null,
   gw: null,
@@ -128,7 +130,7 @@ async function handleTeamNameSubmit() {
 async function loadUserByTeamId(teamId, preferredLeagueId = null, preferredGw = null) {
   const btn = document.getElementById("login-go-btn");
   if (btn) btn.disabled = true;
-  showToast(`Loading Team #${teamId} from FPL API...`);
+  showToast("Loading your team...");
 
   try {
     if (!appState.bootstrap) {
@@ -181,18 +183,17 @@ async function loadUserByTeamId(teamId, preferredLeagueId = null, preferredGw = 
     document.getElementById("dashboard-view").classList.remove("hidden");
 
     renderAllDashboardPanels();
+    // Keep the IDs out of the address bar; remember the session locally so a reload stays signed in.
     try {
-      const hashParts = [`team=${encodeURIComponent(appState.teamId)}`];
-      if (appState.selectedLeagueId) hashParts.push(`league=${encodeURIComponent(appState.selectedLeagueId)}`);
-      if (appState.gw) hashParts.push(`gw=${encodeURIComponent(appState.gw)}`);
-      window.location.hash = hashParts.join("&");
+      localStorage.setItem(SESSION_KEY, JSON.stringify({ teamId: appState.teamId, leagueId: appState.selectedLeagueId }));
+      window.history.replaceState(null, "", window.location.pathname + window.location.search);
     } catch (_) {}
 
     showToast(`Loaded ${entryData.name} (${entryData.player_first_name} ${entryData.player_last_name})`);
   } catch (err) {
     console.error(err);
     setLoginError(`Could not load Team ID "${teamId}": ${err.message}`);
-    showToast(`Failed to load Team #${teamId}`);
+    showToast("Could not load that team");
   } finally {
     if (btn) btn.disabled = false;
   }
@@ -251,6 +252,7 @@ function switchToLanding() {
   document.getElementById("dashboard-view").classList.add("hidden");
   document.getElementById("landing-view").classList.remove("hidden");
   try {
+    localStorage.removeItem(SESSION_KEY);
     window.history.replaceState(null, "", window.location.pathname + window.location.search);
   } catch (_) {}
   const input = document.getElementById("team-id-input");
@@ -274,7 +276,7 @@ function copyShareLink() {
   if (navigator.clipboard && navigator.clipboard.writeText) {
     navigator.clipboard.writeText(url).catch(() => {});
   }
-  showToast(`Copied link for Team #${appState.teamId}`);
+  showToast("Copied share link");
 }
 
 /* =========================================================================
@@ -298,7 +300,7 @@ function renderLeagueDropdownList() {
   if (!container) return;
 
   const leagues = getUserLeagues();
-  if (ownerLabel) ownerLabel.textContent = `Leagues for Team #${appState.teamId || "-"} (${leagues.length})`;
+  if (ownerLabel) ownerLabel.textContent = `Your leagues (${leagues.length})`;
   if (gwTag) gwTag.textContent = `GW ${appState.gw || "-"}`;
 
   if (!leagues.length) {
@@ -320,7 +322,6 @@ function renderLeagueDropdownList() {
       >
         <div class="min-w-0">
           <div class="font-bold truncate">${escapeHtml(lg.name)}</div>
-          <div class="text-[10.5px] ${isSelected ? "text-blue-100" : "text-gray-400"}">League ID: ${lg.id}</div>
         </div>
         <div class="text-right shrink-0">
           <div class="font-bold text-[11.5px]">${rankDisplay}</div>
@@ -382,13 +383,12 @@ function renderStandingsTable() {
   const results = (appState.standingsData && appState.standingsData.standings && appState.standingsData.standings.results) || [];
 
   const leagueName = (standingsLeagueInfo && standingsLeagueInfo.name) || (activeLeague && activeLeague.name) || "League";
-  const leagueId = (standingsLeagueInfo && standingsLeagueInfo.id) || (activeLeague && activeLeague.id) || "-";
   const userRank = activeLeague && activeLeague.entry_rank ? `#${Number(activeLeague.entry_rank).toLocaleString()}` : "-";
 
   if (titleEl) titleEl.textContent = leagueName;
   if (leagueBtnLabel) leagueBtnLabel.textContent = leagueName;
   if (leagueRankBadge) leagueRankBadge.textContent = userRank;
-  if (subEl) subEl.textContent = `ID: ${leagueId} • ${results.length} rows on page 1`;
+  if (subEl) subEl.textContent = `${results.length} managers shown`;
 
   const view = appState.standingsView;
 
@@ -492,8 +492,7 @@ function renderActiveTeamPanel() {
 
   document.getElementById("active-team-title").textContent = fullTeamName;
   document.getElementById("active-team-title").title = fullTeamName;
-  document.getElementById("panel-team-id-badge").textContent = `#${appState.teamId}`;
-  document.getElementById("header-team-id-pill").textContent = `Team ID: #${appState.teamId}`;
+  document.getElementById("header-team-id-pill").textContent = `${fullTeamName} · ${managerName}`;
   document.getElementById("meta-name").textContent = managerName;
 
   const seasonsCount = pastSeasons.length;
@@ -867,7 +866,7 @@ function renderFeedAndMatches() {
 
   const activeLeague = getActiveLeagueMeta();
   if (summaryEl) {
-    summaryEl.innerHTML = `Team <strong>#${appState.teamId}</strong> • GW <strong>${appState.gw}</strong>${activeLeague ? ` • League: <strong>${escapeHtml(activeLeague.name)}</strong>` : ""}`;
+    summaryEl.innerHTML = `<strong>${escapeHtml(appState.entry && appState.entry.name)}</strong> • GW <strong>${appState.gw}</strong>${activeLeague ? ` • League: <strong>${escapeHtml(activeLeague.name)}</strong>` : ""}`;
   }
 
   const pickedIds = new Set(((appState.picksData && appState.picksData.picks) || []).map((p) => p.element));
@@ -1006,14 +1005,35 @@ function renderAllDashboardPanels() {
 
 document.addEventListener("DOMContentLoaded", () => {
   initTooltips();
+
+  let teamParam = null;
+  let leagueParam = null;
+  let gwParam = null;
+
+  // 1) A shared link (#team=...&league=...&gw=...)
   const hash = window.location.hash.replace(/^#/, "");
   if (hash) {
     const params = new URLSearchParams(hash);
-    const teamParam = params.get("team");
-    const leagueParam = params.get("league");
-    const gwParam = params.get("gw");
-    if (teamParam && /^\d+$/.test(teamParam)) {
-      loadUserByTeamId(teamParam, leagueParam, gwParam ? parseInt(gwParam, 10) : null);
-    }
+    teamParam = params.get("team");
+    leagueParam = params.get("league");
+    gwParam = params.get("gw");
+    try {
+      window.history.replaceState(null, "", window.location.pathname + window.location.search);
+    } catch (_) {}
+  }
+
+  // 2) Otherwise the session saved by the last sign-in
+  if (!teamParam) {
+    try {
+      const saved = JSON.parse(localStorage.getItem(SESSION_KEY));
+      if (saved) {
+        teamParam = saved.teamId;
+        leagueParam = saved.leagueId;
+      }
+    } catch (_) {}
+  }
+
+  if (teamParam && /^\d+$/.test(String(teamParam))) {
+    loadUserByTeamId(String(teamParam), leagueParam, gwParam ? parseInt(gwParam, 10) : null);
   }
 });
