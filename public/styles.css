@@ -534,3 +534,139 @@ body {
   border-radius: 50%;
   animation: fplSpin 0.75s linear infinite;
 }
+
+
+
+
+
+
+/* =========================================================================
+   LIGHT MODE THEME OVERRIDES
+   ========================================================================= */
+html.light-mode,
+html.light-mode body {
+  background-color: #f3f5f8 !important;
+  color: #111827 !important;
+}
+
+html.light-mode .bg-\[\#111317\],
+html.light-mode .bg-\[\#181a1d\],
+html.light-mode .bg-\[\#1b1d21\],
+html.light-mode .bg-\[\#1b1e23\] {
+  background-color: #ffffff !important;
+  color: #111827 !important;
+}
+
+html.light-mode .bg-\[\#23262b\],
+html.light-mode .bg-\[\#26292e\],
+html.light-mode .bg-\[\#2a2e35\],
+html.light-mode .bg-\[\#2b2e33\],
+html.light-mode .bg-\[\#353941\] {
+  background-color: #eef1f5 !important;
+  color: #111827 !important;
+}
+
+html.light-mode .border-\[\#3d424a\],
+html.light-mode .border-\[\#353941\],
+html.light-mode .border-\[\#454b55\],
+html.light-mode .border-\[\#4b515c\] {
+  border-color: #d1d5db !important;
+}
+
+html.light-mode .text-white,
+html.light-mode .text-gray-100,
+html.light-mode .text-gray-200 {
+  color: #111827 !important;
+}
+
+html.light-mode .text-gray-300,
+html.light-mode .text-gray-400 {
+  color: #4b5563 !important;
+}
+
+html.light-mode input,
+html.light-mode select {
+  background-color: #ffffff !important;
+  color: #111827 !important;
+  border-color: #cbd5e1 !important;
+}
+
+html.light-mode .dense-table th {
+  background-color: #e5e7eb !important;
+  color: #1f2937 !important;
+  border-bottom-color: #cbd5e1 !important;
+}
+
+html.light-mode .dense-table td {
+  border-bottom-color: #e5e7eb !important;
+  color: #1f2937 !important;
+}
+
+html.light-mode .dense-table tbody tr:hover {
+  background-color: #f1f5f9 !important;
+}
+
+html.light-mode .active-manager-row {
+  background-color: #dbeafe !important;
+  color: #0f172a !important;
+}
+
+html.light-mode .active-manager-row td,
+html.light-mode .active-manager-row .text-white,
+html.light-mode .active-manager-row .text-blue-100 {
+  color: #0f172a !important;
+}
+
+html.light-mode .opponent-selected-row {
+  background-color: #e2e8f0 !important;
+  color: #111827 !important;
+}
+
+html.light-mode .chip-pill {
+  background-color: #e0e7ff !important;
+  color: #1e3a8a !important;
+  border-color: #93c5fd !important;
+}
+
+html.light-mode .status-done-pill {
+  background-color: #dcfce7 !important;
+  color: #166534 !important;
+}
+
+html.light-mode .imp-track {
+  background-color: #e5e7eb !important;
+}
+
+html.light-mode .imp-label {
+  color: #111827 !important;
+}
+
+html.light-mode .league-expand-card,
+html.light-mode .league-player-chip {
+  background-color: #ffffff !important;
+  border-color: #cbd5e1 !important;
+  color: #111827 !important;
+}
+
+html.light-mode #gw-deadline-countdown {
+  background-color: #dcfce7 !important;
+  border-color: #86efac !important;
+  color: #166534 !important;
+}
+
+html.light-mode #theme-toggle-btn {
+  background-color: #e5e7eb !important;
+  border-color: #cbd5e1 !important;
+  color: #111827 !important;
+}
+
+/* Keep pitch cards & nameplates dark/high-contrast over the green pitch */
+html.light-mode .pitch-name-plate {
+  background-color: #181a1d !important;
+  color: #ffffff !important;
+}
+
+html.light-mode .pitch-pts-plate.live-green {
+  background-color: #2e9e44 !important;
+  color: #ffffff !important;
+}
