@@ -4,6 +4,7 @@
 const API_BASE = "/api";
 
 const SESSION_KEY = "fpl.session"; // { teamId, leagueId } kept in localStorage, never in the URL
+const THEME_MEDIA_QUERY = "(prefers-color-scheme: light)";
 
 const appState = {
   teamId: null,
@@ -17,6 +18,7 @@ const appState = {
   col3Mode: "opponent",
   bottomSubTab: "other",
   expandedFixtureId: null,
+  theme: "dark",
 
   // Live FPL API caches
   bootstrap: null,
@@ -36,6 +38,31 @@ const appState = {
 };
 
 let __deadlineIntervalId = null;
+
+/* =========================================================================
+   AUTOMATIC SYSTEM THEME SYNC (LIGHT / DARK, NO BUTTONS)
+   ========================================================================= */
+function syncSystemTheme() {
+  const prefersLight =
+    typeof window.matchMedia === "function" &&
+    window.matchMedia(THEME_MEDIA_QUERY).matches;
+
+  appState.theme = prefersLight ? "light" : "dark";
+  document.documentElement.classList.toggle("light-mode", prefersLight);
+  document.documentElement.style.colorScheme = prefersLight ? "light" : "dark";
+}
+
+function initSystemTheme() {
+  syncSystemTheme();
+  if (typeof window.matchMedia !== "function") return;
+
+  const mediaQuery = window.matchMedia(THEME_MEDIA_QUERY);
+  if (typeof mediaQuery.addEventListener === "function") {
+    mediaQuery.addEventListener("change", syncSystemTheme);
+  } else if (typeof mediaQuery.addListener === "function") {
+    mediaQuery.addListener(syncSystemTheme);
+  }
+}
 
 /* =========================================================================
    CENTERED GREEN LOADING SPINNER HELPER (NO "LOADING..." TEXT)
@@ -1361,6 +1388,7 @@ function renderAllDashboardPanels() {
 }
 
 document.addEventListener("DOMContentLoaded", () => {
+  initSystemTheme();
   initTooltips();
   if (window.location.hash) {
     try {
