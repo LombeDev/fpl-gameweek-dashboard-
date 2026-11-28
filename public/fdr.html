@@ -1,0 +1,549 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Fixture Difficulty Rating (FDR) — Remaining Fixtures</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    :root {
+      color-scheme: dark;
+    }
+
+    html,
+    body {
+      margin: 0;
+      padding: 0;
+      background-color: #111317;
+      color: #e5e7eb;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, Helvetica, Arial, sans-serif;
+    }
+
+    /* Centered Green Loading Spinner (No "Loading..." words) */
+    @keyframes fplSpin {
+      to {
+        transform: rotate(360deg);
+      }
+    }
+
+    .fpl-spinner-wrap {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 100%;
+      min-height: 160px;
+      padding: 16px;
+    }
+
+    .fpl-spinner-green {
+      width: 30px;
+      height: 30px;
+      border: 3px solid rgba(74, 222, 128, 0.22);
+      border-top-color: #22c55e;
+      border-radius: 50%;
+      animation: fplSpin 0.75s linear infinite;
+    }
+
+    /* FDR Matrix Table */
+    .fdr-scroll-wrapper {
+      width: 100%;
+      overflow-x: auto;
+      overflow-y: auto;
+      max-height: 82vh;
+      position: relative;
+    }
+
+    .fdr-matrix-table {
+      width: max-content;
+      min-width: 100%;
+      border-collapse: separate;
+      border-spacing: 0;
+      font-size: 12px;
+    }
+
+    .fdr-matrix-table thead th {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      background-color: #202328;
+      color: #f3f4f6;
+      font-weight: 700;
+      font-size: 12px;
+      padding: 8px 10px;
+      border-bottom: 1px solid #3d424a;
+      border-right: 1px solid #2f333a;
+      white-space: nowrap;
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .fdr-matrix-table thead th:hover {
+      background-color: #2b2e33;
+    }
+
+    /* Sticky Team & Rank Columns */
+    .fdr-sticky-team {
+      position: sticky;
+      left: 0;
+      z-index: 15;
+      min-width: 96px;
+      width: 96px;
+      background-color: #181a1d;
+      color: #ffffff;
+      border-right: 1px solid #3d424a;
+      border-bottom: 1px solid #2b2e33;
+      padding: 6px 8px;
+    }
+
+    .fdr-matrix-table thead th.fdr-sticky-team {
+      z-index: 30;
+      background-color: #202328;
+    }
+
+    .fdr-sticky-rank {
+      position: sticky;
+      left: 96px;
+      z-index: 15;
+      min-width: 58px;
+      width: 58px;
+      text-align: center;
+      font-weight: 700;
+      border-right: 1px solid #4b5563;
+      border-bottom: 1px solid #2b2e33;
+      padding: 6px 8px;
+    }
+
+    .fdr-matrix-table thead th.fdr-sticky-rank {
+      z-index: 30;
+      background-color: #202328;
+      color: #f3f4f6;
+    }
+
+    /* Rank Column Shading */
+    .fdr-rank-easy {
+      background-color: #5b9bd5;
+      color: #111827;
+    }
+
+    .fdr-rank-mid {
+      background-color: #9dc3e6;
+      color: #111827;
+    }
+
+    .fdr-rank-hard {
+      background-color: #bdd7ee;
+      color: #111827;
+    }
+
+    /* FDR Difficulty Cells */
+    .fdr-cell {
+      min-width: 74px;
+      text-align: center;
+      font-weight: 700;
+      font-size: 12px;
+      padding: 7px 8px;
+      border-right: 1px solid rgba(0, 0, 0, 0.12);
+      border-bottom: 1px solid rgba(0, 0, 0, 0.12);
+      white-space: nowrap;
+    }
+
+    .fdr-diff-1,
+    .fdr-diff-2 {
+      background-color: #76c876;
+      color: #111827;
+    }
+
+    .fdr-diff-3 {
+      background-color: #f3f1b5;
+      color: #111827;
+    }
+
+    .fdr-diff-4 {
+      background-color: #e07b7b;
+      color: #111827;
+    }
+
+    .fdr-diff-5 {
+      background-color: #c92a2a;
+      color: #ffffff;
+    }
+
+    .fdr-blank {
+      background-color: #26292e;
+      color: #9ca3af;
+    }
+
+    .fdr-dgw-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      line-height: 1.15;
+    }
+
+    /* Automatic System Light Mode */
+    @media (prefers-color-scheme: light) {
+      :root,
+      html,
+      body {
+        color-scheme: light;
+        background-color: #f3f5f8;
+        color: #111827;
+      }
+
+      .fdr-topbar {
+        background-color: #ffffff;
+        border-color: #d1d5db;
+      }
+
+      .fdr-topbar-title,
+      .fdr-sticky-team {
+        background-color: #ffffff;
+        color: #111827;
+        border-color: #d1d5db;
+      }
+
+      .fdr-matrix-table thead th,
+      .fdr-matrix-table thead th.fdr-sticky-team,
+      .fdr-matrix-table thead th.fdr-sticky-rank {
+        background-color: #f3f4f6;
+        color: #111827;
+        border-color: #cbd5e1;
+      }
+
+      .fdr-matrix-table thead th:hover {
+        background-color: #e5e7eb;
+      }
+
+      .fdr-blank {
+        background-color: #e5e7eb;
+        color: #6b7280;
+      }
+
+      .fdr-select,
+      .fdr-back-btn,
+      .fdr-badge {
+        background-color: #f9fafb;
+        color: #111827;
+        border-color: #cbd5e1;
+      }
+    }
+  </style>
+</head>
+<body>
+  <header class="fdr-topbar sticky top-0 z-40 bg-[#181a1d] border-b border-[#3d424a] px-3 py-2 flex flex-wrap items-center justify-between gap-2">
+    <div class="flex items-center gap-2">
+      <h1 class="fdr-topbar-title text-sm sm:text-base font-bold text-white">Fixture Difficulty Rating</h1>
+      <span id="fdr-range-badge" class="fdr-badge text-[11px] font-semibold px-2 py-0.5 rounded bg-[#2b2e33] border border-[#3d424a] text-gray-300"></span>
+    </div>
+
+    <div class="flex flex-wrap items-center gap-2 text-[11px]">
+      <label class="flex items-center gap-1.5 text-gray-300">
+        <span>From GW:</span>
+        <select
+          id="fdr-start-gw"
+          onchange="onFdrControlsChange()"
+          class="fdr-select bg-[#23262b] border border-[#3d424a] text-white rounded px-2 py-0.5 text-[11px]"
+        ></select>
+      </label>
+
+      <label class="flex items-center gap-1.5 text-gray-300">
+        <span>Show:</span>
+        <select
+          id="fdr-horizon"
+          onchange="onFdrControlsChange()"
+          class="fdr-select bg-[#23262b] border border-[#3d424a] text-white rounded px-2 py-0.5 text-[11px]"
+        >
+          <option value="all" selected>All Remaining (to GW 38)</option>
+          <option value="5">Next 5 GWs</option>
+          <option value="8">Next 8 GWs</option>
+          <option value="10">Next 10 GWs</option>
+        </select>
+      </label>
+
+      <div class="flex items-center gap-1">
+        <span class="px-1.5 py-0.5 rounded font-bold text-[#111317]" style="background:#76c876;">1-2</span>
+        <span class="px-1.5 py-0.5 rounded font-bold text-[#111317]" style="background:#f3f1b5;">3</span>
+        <span class="px-1.5 py-0.5 rounded font-bold text-[#111317]" style="background:#e07b7b;">4</span>
+        <span class="px-1.5 py-0.5 rounded font-bold text-white" style="background:#c92a2a;">5</span>
+      </div>
+
+      <a
+        href="index.html"
+        class="fdr-back-btn text-[11px] font-bold px-2.5 py-0.5 rounded bg-[#2b2e33] hover:bg-[#3a3f47] text-gray-100 border border-[#454b55] no-underline"
+      >
+        Dashboard
+      </a>
+    </div>
+  </header>
+
+  <main class="fdr-scroll-wrapper">
+    <table class="fdr-matrix-table" id="fdr-table">
+      <thead id="fdr-thead"></thead>
+      <tbody id="fdr-tbody">
+        <tr>
+          <td colspan="20">
+            <div class="fpl-spinner-wrap" role="status" aria-label="In progress">
+              <div class="fpl-spinner-green"></div>
+            </div>
+          </td>
+        </tr>
+      </tbody>
+    </table>
+  </main>
+
+  <script>
+    const API_BASE = "/api";
+
+    const fdrState = {
+      events: [],
+      teamsById: new Map(),
+      fixtures: [],
+      startGw: null,
+      horizon: "all",
+      sortKey: "team",
+      sortDir: "asc"
+    };
+
+    function escapeHtml(str) {
+      return String(str || "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    function getOfficialCrestUrl(teamCode) {
+      if (!teamCode) return "";
+      return `https://resources.premierleague.com/premierleague/badges/70/t${teamCode}.png`;
+    }
+
+    async function fetchApiJson(path) {
+      const clean = path.startsWith("/") ? path : `/${path}`;
+      const res = await fetch(`${API_BASE}${clean}`, { headers: { Accept: "application/json" } });
+      if (!res.ok) throw new Error(`API ${res.status} on ${clean}`);
+      return res.json();
+    }
+
+    function populateStartGwSelect() {
+      const sel = document.getElementById("fdr-start-gw");
+      if (!sel || !fdrState.events.length) return;
+      sel.innerHTML = fdrState.events
+        .map((ev) => `<option value="${ev.id}" ${Number(ev.id) === Number(fdrState.startGw) ? "selected" : ""}>GW ${ev.id}</option>`)
+        .join("");
+    }
+
+    function onFdrControlsChange() {
+      const gwSel = document.getElementById("fdr-start-gw");
+      const horSel = document.getElementById("fdr-horizon");
+      if (gwSel) fdrState.startGw = parseInt(gwSel.value, 10);
+      if (horSel) fdrState.horizon = horSel.value;
+      renderFdrTable();
+    }
+
+    function sortFdrBy(key) {
+      if (fdrState.sortKey === key) {
+        fdrState.sortDir = fdrState.sortDir === "asc" ? "desc" : "asc";
+      } else {
+        fdrState.sortKey = key;
+        fdrState.sortDir = "asc";
+      }
+      renderFdrTable();
+    }
+
+    function buildMatrixData() {
+      const teams = Array.from(fdrState.teamsById.values());
+      const maxGw = fdrState.events.length
+        ? Math.max(...fdrState.events.map((e) => Number(e.id)))
+        : 38;
+      const startGw = Number(fdrState.startGw || 1);
+      const endGw =
+        fdrState.horizon === "all"
+          ? maxGw
+          : Math.min(maxGw, startGw + parseInt(fdrState.horizon, 10) - 1);
+
+      const gwList = [];
+      for (let g = startGw; g <= endGw; g++) gwList.push(g);
+
+      const teamGwMap = new Map();
+      teams.forEach((t) => teamGwMap.set(t.id, new Map()));
+
+      fdrState.fixtures.forEach((fix) => {
+        const ev = Number(fix.event);
+        if (!ev || ev < startGw || ev > endGw) return;
+        const home = fdrState.teamsById.get(fix.team_h);
+        const away = fdrState.teamsById.get(fix.team_a);
+        if (!home || !away) return;
+
+        if (!teamGwMap.get(home.id).has(ev)) teamGwMap.get(home.id).set(ev, []);
+        teamGwMap.get(home.id).get(ev).push({
+          oppShort: (away.short_name || "").toUpperCase(),
+          oppName: away.name,
+          isHome: true,
+          difficulty: Number(fix.team_h_difficulty || 3)
+        });
+
+        if (!teamGwMap.get(away.id).has(ev)) teamGwMap.get(away.id).set(ev, []);
+        teamGwMap.get(away.id).get(ev).push({
+          oppShort: (home.short_name || "").toLowerCase(),
+          oppName: home.name,
+          isHome: false,
+          difficulty: Number(fix.team_a_difficulty || 3)
+        });
+      });
+
+      const rows = teams.map((team) => {
+        const gwMap = teamGwMap.get(team.id);
+        let diffSum = 0;
+        let count = 0;
+        gwList.forEach((gw) => {
+          (gwMap.get(gw) || []).forEach((item) => {
+            diffSum += item.difficulty;
+            count += 1;
+          });
+        });
+        return {
+          team,
+          gwMap,
+          avgDiff: count > 0 ? diffSum / count : 99,
+          rank: 1
+        };
+      });
+
+      const byDiff = rows
+        .slice()
+        .sort((a, b) => a.avgDiff - b.avgDiff || a.team.short_name.localeCompare(b.team.short_name));
+
+      byDiff.forEach((item, idx) => {
+        if (idx > 0 && Math.abs(item.avgDiff - byDiff[idx - 1].avgDiff) < 0.0001) {
+          item.rank = byDiff[idx - 1].rank;
+        } else {
+          item.rank = idx + 1;
+        }
+      });
+
+      return { gwList, rows, startGw, endGw };
+    }
+
+    function renderFdrTable() {
+      const thead = document.getElementById("fdr-thead");
+      const tbody = document.getElementById("fdr-tbody");
+      const badge = document.getElementById("fdr-range-badge");
+      if (!thead || !tbody) return;
+
+      const { gwList, rows, startGw, endGw } = buildMatrixData();
+      if (badge) badge.textContent = `GW ${startGw} – GW ${endGw} (${gwList.length} GWs)`;
+
+      const dir = fdrState.sortDir === "asc" ? 1 : -1;
+      rows.sort((a, b) => {
+        if (fdrState.sortKey === "team") {
+          return a.team.short_name.localeCompare(b.team.short_name) * dir;
+        }
+        if (fdrState.sortKey === "rank") {
+          return (a.rank - b.rank || a.team.short_name.localeCompare(b.team.short_name)) * dir;
+        }
+        const gwNum = Number(fdrState.sortKey);
+        const aList = a.gwMap.get(gwNum) || [];
+        const bList = b.gwMap.get(gwNum) || [];
+        const aScore = aList.length ? aList.reduce((s, x) => s + x.difficulty, 0) / aList.length : 99;
+        const bScore = bList.length ? bList.reduce((s, x) => s + x.difficulty, 0) / bList.length : 99;
+        return (aScore - bScore || a.team.short_name.localeCompare(b.team.short_name)) * dir;
+      });
+
+      const arrow = (key) => {
+        if (fdrState.sortKey !== key) return `<span class="opacity-45 text-[10px]">↕</span>`;
+        return fdrState.sortDir === "asc"
+          ? `<span class="text-pink-600 text-[10px]">▲</span>`
+          : `<span class="text-pink-600 text-[10px]">▼</span>`;
+      };
+
+      thead.innerHTML = `
+        <tr>
+          <th class="fdr-sticky-team text-left" onclick="sortFdrBy('team')">Team ${arrow("team")}</th>
+          <th class="fdr-sticky-rank" onclick="sortFdrBy('rank')">Rank ${arrow("rank")}</th>
+          ${gwList.map((gw) => `<th onclick="sortFdrBy(${gw})">GW ${gw} ${arrow(gw)}</th>`).join("")}
+        </tr>
+      `;
+
+      tbody.innerHTML = rows
+        .map(({ team, gwMap, rank }) => {
+          const rankClass = rank <= 6 ? "fdr-rank-easy" : rank <= 13 ? "fdr-rank-mid" : "fdr-rank-hard";
+
+          const cells = gwList
+            .map((gw) => {
+              const list = gwMap.get(gw) || [];
+              if (!list.length) {
+                return `<td class="fdr-cell fdr-blank" title="Blank Gameweek">-</td>`;
+              }
+              if (list.length === 1) {
+                const f = list[0];
+                const diffClass = `fdr-diff-${Math.min(5, Math.max(1, f.difficulty))}`;
+                return `
+                  <td class="fdr-cell ${diffClass}" title="${escapeHtml(team.name)} vs ${escapeHtml(f.oppName)} (${f.isHome ? "Home" : "Away"}) · FDR ${f.difficulty}">
+                    ${escapeHtml(f.oppShort)}
+                  </td>
+                `;
+              }
+              const maxDiff = Math.max(...list.map((x) => x.difficulty));
+              const diffClass = `fdr-diff-${Math.min(5, Math.max(1, maxDiff))}`;
+              const tip = list.map((f) => `${f.oppName} (${f.isHome ? "H" : "A"}, FDR ${f.difficulty})`).join(" + ");
+              return `
+                <td class="fdr-cell ${diffClass}" title="DGW: ${escapeHtml(tip)}">
+                  <div class="fdr-dgw-stack">
+                    ${list.map((f) => `<span>${escapeHtml(f.oppShort)}</span>`).join("")}
+                  </div>
+                </td>
+              `;
+            })
+            .join("");
+
+          return `
+            <tr>
+              <td class="fdr-sticky-team">
+                <div class="flex items-center gap-2 font-bold">
+                  <img
+                    src="${getOfficialCrestUrl(team.code)}"
+                    alt="${escapeHtml(team.short_name)}"
+                    class="w-5 h-5 object-contain shrink-0"
+                    onerror="this.style.visibility='hidden'"
+                  />
+                  <span>${escapeHtml(team.short_name)}</span>
+                </div>
+              </td>
+              <td class="fdr-sticky-rank ${rankClass}">${rank}</td>
+              ${cells}
+            </tr>
+          `;
+        })
+        .join("");
+    }
+
+    document.addEventListener("DOMContentLoaded", async () => {
+      try {
+        const [boot, fixtures] = await Promise.all([
+          fetchApiJson("/bootstrap-static/"),
+          fetchApiJson("/fixtures/")
+        ]);
+
+        fdrState.events = boot.events || [];
+        fdrState.teamsById = new Map((boot.teams || []).map((t) => [t.id, t]));
+        fdrState.fixtures = Array.isArray(fixtures) ? fixtures : [];
+
+        const currentOrNext =
+          fdrState.events.find((e) => e.is_current) ||
+          fdrState.events.find((e) => e.is_next) ||
+          fdrState.events[0];
+
+        fdrState.startGw = currentOrNext ? Number(currentOrNext.id) : 1;
+        populateStartGwSelect();
+        renderFdrTable();
+      } catch (err) {
+        console.error(err);
+        const tbody = document.getElementById("fdr-tbody");
+        if (tbody) {
+          tbody.innerHTML = `<tr><td colspan="20" class="p-4 text-center text-red-400">${escapeHtml(err.message)}</td></tr>`;
+        }
+      }
+    });
+  </script>
+</body>
+</html>
