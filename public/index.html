@@ -143,19 +143,19 @@
   <section id="dashboard-view" class="hidden min-h-screen flex flex-col bg-[#181a1d]">
     <header class="bg-[#111317] border-b border-[#2c3037] px-3 py-2 flex items-center justify-between gap-2">
       <div class="flex items-center gap-3">
-        <div class="fpl-logo-box" onclick="switchToLanding()" title="Switch Team ID / Back to Login">
+        <div class="fpl-logo-box" onclick="switchToLanding()" title="Switch team / Back to login">
           <div class="fpl-logo-banner-sm">FPL GAMEWEEK</div>
         </div>
         <div class="hidden sm:flex items-center gap-2 text-xs text-gray-300">
           <span id="header-team-id-pill" class="bg-[#23262b] border border-[#3d424a] text-[#3ea6ff] font-bold px-2 py-0.5 rounded">
-            Team ID: -
+            -
           </span>
           <button
             type="button"
             onclick="switchToLanding()"
             class="text-[11px] text-gray-400 hover:text-white underline cursor-pointer"
           >
-            Change Team ID
+            Switch Team
           </button>
         </div>
       </div>
@@ -288,7 +288,6 @@
         <div class="panel-header">
           <div class="flex items-center gap-1.5 min-w-0">
             <h2 id="active-team-title" class="text-[15px] font-bold text-white truncate">-</h2>
-            <span id="panel-team-id-badge" class="text-[10.5px] font-semibold bg-[#181a1d] text-gray-300 border border-[#3d424a] px-1.5 py-0.5 rounded shrink-0">#-</span>
           </div>
 
           <div class="flex items-center gap-2 shrink-0">
