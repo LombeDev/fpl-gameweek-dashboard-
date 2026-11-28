@@ -38,6 +38,39 @@ const appState = {
 let __deadlineIntervalId = null;
 
 /* =========================================================================
+   CENTERED GREEN LOADING SPINNER HELPER (NO "LOADING..." TEXT)
+   ========================================================================= */
+function renderCenteredSpinnerHtml(minHeightPx = 72) {
+  return `
+    <div class="fpl-spinner-wrap" style="min-height: ${minHeightPx}px;" role="status" aria-label="In progress">
+      <div class="fpl-spinner-green"></div>
+    </div>
+  `;
+}
+
+function showCenterLoadingOverlay() {
+  let overlay = document.getElementById("fpl-center-loading-overlay");
+  if (!overlay) {
+    overlay = document.createElement("div");
+    overlay.id = "fpl-center-loading-overlay";
+    overlay.style.cssText =
+      "position:fixed;inset:0;z-index:9999;display:flex;align-items:center;justify-content:center;background:rgba(17,19,23,0.68);backdrop-filter:blur(2px);";
+    overlay.innerHTML = `<div class="fpl-spinner-green" style="width:40px;height:40px;border-width:4px;"></div>`;
+    document.body.appendChild(overlay);
+  }
+  overlay.classList.remove("hidden");
+  overlay.style.display = "flex";
+}
+
+function hideCenterLoadingOverlay() {
+  const overlay = document.getElementById("fpl-center-loading-overlay");
+  if (overlay) {
+    overlay.classList.add("hidden");
+    overlay.style.display = "none";
+  }
+}
+
+/* =========================================================================
    FETCH & OFFICIAL FPL JERSEY HELPERS
    ========================================================================= */
 async function fetchFplJson(endpointPath) {
@@ -50,7 +83,9 @@ async function fetchFplJson(endpointPath) {
   }
   const type = res.headers.get("content-type") || "";
   if (!type.includes("json")) {
-    throw new Error(`${API_BASE} is not being served by the Worker (got ${type || "no content type"}). Run it with "npm run dev" or deploy it to Cloudflare Pages.`);
+    throw new Error(
+      `${API_BASE} is not being served by the Worker (got ${type || "no content type"}). Run it with "npm run dev" or deploy it to Cloudflare Pages.`
+    );
   }
   return res.json();
 }
@@ -242,7 +277,7 @@ async function handleTeamNameSubmit() {
 async function loadUserByTeamId(teamId, preferredLeagueId = null, preferredGw = null) {
   const btn = document.getElementById("login-go-btn");
   if (btn) btn.disabled = true;
-  showToast("Loading your team...");
+  showCenterLoadingOverlay();
 
   try {
     if (!appState.bootstrap) {
@@ -303,12 +338,13 @@ async function loadUserByTeamId(teamId, preferredLeagueId = null, preferredGw = 
       window.history.replaceState(null, "", window.location.pathname + window.location.search);
     } catch (_) {}
 
-    showToast(`Loaded ${entryData.name} (${entryData.player_first_name} ${entryData.player_last_name})`);
+    showToast(`${entryData.name} (${entryData.player_first_name} ${entryData.player_last_name})`);
   } catch (err) {
     console.error(err);
     setLoginError(`Could not load Team ID "${teamId}": ${err.message}`);
-    showToast("Could not load that team");
+    showToast("Team not found");
   } finally {
+    hideCenterLoadingOverlay();
     if (btn) btn.disabled = false;
   }
 }
@@ -445,9 +481,13 @@ function switchToLanding() {
 
 async function handleGwChange(newGw) {
   appState.gw = parseInt(newGw, 10);
-  showToast(`Loading Gameweek ${appState.gw}...`);
-  await loadGameweekAndLeagueData();
-  renderAllDashboardPanels();
+  showCenterLoadingOverlay();
+  try {
+    await loadGameweekAndLeagueData();
+    renderAllDashboardPanels();
+  } finally {
+    hideCenterLoadingOverlay();
+  }
 }
 
 function copyShareLink() {
@@ -524,9 +564,13 @@ async function selectMiniLeague(leagueId) {
   appState.expandedLeagueEntryId = null;
   const menu = document.getElementById("league-dropdown-menu");
   if (menu) menu.classList.add("hidden");
-  showToast("Loading league standings...");
-  await loadGameweekAndLeagueData();
-  renderAllDashboardPanels();
+  showCenterLoadingOverlay();
+  try {
+    await loadGameweekAndLeagueData();
+    renderAllDashboardPanels();
+  } finally {
+    hideCenterLoadingOverlay();
+  }
 }
 
 function toggleStandingsViewMenu() {
@@ -569,11 +613,7 @@ function buildInlineLeaguePitchDrawer(entryId, row) {
   const enriched = enrichPicksList(cachedPicks);
 
   if (!enriched.length) {
-    return `
-      <div class="league-expand-card text-xs text-gray-300 text-center py-3">
-        Loading ${escapeHtml(row.entry_name)} pitch &amp; players...
-      </div>
-    `;
+    return `<div class="league-expand-card">${renderCenteredSpinnerHtml(96)}</div>`;
   }
 
   const starters = enriched.filter((p) => !p.isSub);
@@ -992,10 +1032,13 @@ async function selectOpponent(entryId) {
 
   renderStandingsTable();
 
+  const results = (appState.standingsData && appState.standingsData.standings && appState.standingsData.standings.results) || [];
+  const oppRow = results.find((r) => String(r.entry) === key);
+
   const titleEl = document.getElementById("opponent-panel-title");
   const areaEl = document.getElementById("col3-content-area");
-  if (titleEl) titleEl.textContent = "Loading squad...";
-  if (areaEl) areaEl.innerHTML = `<div class="text-gray-300 py-4 text-center">Loading pitch view...</div>`;
+  if (titleEl) titleEl.textContent = oppRow ? oppRow.entry_name : `#${key}`;
+  if (areaEl) areaEl.innerHTML = renderCenteredSpinnerHtml(140);
 
   if (appState.gw) {
     try {
@@ -1334,27 +1377,3 @@ document.addEventListener("DOMContentLoaded", () => {
     }
   } catch (_) {}
 });
-
-
-
-
-
-function renderCenteredSpinnerHtml(minHeightPx = 72) {
-  return `
-    <div class="fpl-spinner-wrap" style="min-height: ${minHeightPx}px;" role="status" aria-label="In progress">
-      <div class="fpl-spinner-green"></div>
-    </div>
-  `;
-}
-
-function showToast(msg) {
-  const banner = document.getElementById("toast-banner");
-  const text = document.getElementById("toast-text");
-  if (!banner || !text) return;
-  text.textContent = msg;
-  banner.classList.remove("hidden");
-  clearTimeout(window.__toastTimer);
-  window.__toastTimer = setTimeout(() => {
-    banner.classList.add("hidden");
-  }, 3000);
-}
