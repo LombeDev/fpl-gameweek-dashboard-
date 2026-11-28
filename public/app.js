@@ -1334,3 +1334,27 @@ document.addEventListener("DOMContentLoaded", () => {
     }
   } catch (_) {}
 });
+
+
+
+
+
+function renderCenteredSpinnerHtml(minHeightPx = 72) {
+  return `
+    <div class="fpl-spinner-wrap" style="min-height: ${minHeightPx}px;" role="status" aria-label="In progress">
+      <div class="fpl-spinner-green"></div>
+    </div>
+  `;
+}
+
+function showToast(msg) {
+  const banner = document.getElementById("toast-banner");
+  const text = document.getElementById("toast-text");
+  if (!banner || !text) return;
+  text.textContent = msg;
+  banner.classList.remove("hidden");
+  clearTimeout(window.__toastTimer);
+  window.__toastTimer = setTimeout(() => {
+    banner.classList.add("hidden");
+  }, 3000);
+}
