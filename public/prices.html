@@ -14,8 +14,8 @@
     body {
       margin: 0;
       padding: 0;
-      background-color: #160422;
-      color: #f3e8ff;
+      background-color: #111317;
+      color: #e5e7eb;
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, Helvetica, Arial, sans-serif;
     }
 
@@ -44,8 +44,37 @@
     }
 
     .prices-banner {
-      background: linear-gradient(90deg, #240636 0%, #37003c 60%, #240636 100%);
-      border-bottom: 1px solid #4c1d63;
+      background-color: #181a1d;
+      border-bottom: 1px solid #3d424a;
+    }
+
+    .prices-toolbar {
+      background-color: #202328;
+      border-bottom: 1px solid #3d424a;
+    }
+
+    .prices-back-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 6px;
+      border-radius: 4px;
+      background-color: #2b2e33;
+      color: #f3f4f6;
+      border: 1px solid #454b55;
+      text-decoration: none;
+      transition: background-color 0.15s ease;
+    }
+
+    .prices-back-btn:hover {
+      background-color: #353941;
+    }
+
+    .prices-control {
+      background-color: #181a1d;
+      color: #e5e7eb;
+      border: 1px solid #3d424a;
+      border-radius: 4px;
     }
 
     .prices-table-wrap {
@@ -61,12 +90,14 @@
     }
 
     .prices-table thead th {
-      background-color: #220634;
-      color: #e9d5ff;
+      background-color: #202328;
+      color: #cbd5e1;
       font-weight: 700;
-      font-size: 11.5px;
-      padding: 10px 12px;
-      border-bottom: 1px solid #4c1d63;
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+      padding: 9px 12px;
+      border-bottom: 1px solid #3d424a;
       text-align: left;
       white-space: nowrap;
       cursor: pointer;
@@ -74,55 +105,55 @@
     }
 
     .prices-table thead th:hover {
-      background-color: #31094b;
+      background-color: #2b2e33;
     }
 
     .prices-table tbody tr {
-      border-bottom: 1px solid #2e0a45;
-      background-color: #190527;
+      border-bottom: 1px solid #2b2e33;
+      background-color: #181a1d;
     }
 
     .prices-table tbody tr:hover {
-      background-color: #26083b;
+      background-color: #2f333a;
     }
 
     .prices-table tbody td {
-      padding: 9px 12px;
+      padding: 8px 12px;
       vertical-align: middle;
       white-space: nowrap;
     }
 
     .status-badge {
       display: inline-block;
-      padding: 3px 8px;
+      padding: 2px 8px;
       border-radius: 4px;
       font-size: 11px;
       font-weight: 700;
     }
 
     .status-rise-high {
-      background-color: #166534;
-      color: #dcfce7;
+      background-color: #1b3624;
+      color: #4ade80;
     }
 
     .status-rise-mid {
-      background-color: #15803d;
-      color: #f0fdf4;
+      background-color: #193b28;
+      color: #86efac;
     }
 
     .status-drop-high {
-      background-color: #991b1b;
-      color: #fee2e2;
+      background-color: #3b1c20;
+      color: #f87171;
     }
 
     .status-drop-mid {
-      background-color: #b91c1c;
-      color: #fef2f2;
+      background-color: #381e24;
+      color: #fca5a5;
     }
 
     .status-flat {
-      background-color: #3b264a;
-      color: #e9d5ff;
+      background-color: #2b2e33;
+      color: #cbd5e1;
     }
 
     .pct-pos {
@@ -136,7 +167,7 @@
     }
 
     .pct-zero {
-      color: #cbd5e1;
+      color: #9ca3af;
       font-weight: 600;
     }
 
@@ -151,7 +182,7 @@
     }
 
     .trend-flat {
-      color: #94a3b8;
+      color: #9ca3af;
       font-weight: 600;
     }
 
@@ -161,30 +192,43 @@
       html,
       body {
         color-scheme: light;
-        background-color: #f4f5f7;
+        background-color: #f3f5f8;
         color: #111827;
       }
 
-      .prices-banner {
-        background: #ffffff;
-        border-bottom: 1px solid #d1d5db;
+      .prices-banner,
+      .prices-toolbar {
+        background-color: #ffffff;
+        border-color: #d1d5db;
         color: #111827;
       }
 
-      .prices-banner h1,
-      .prices-banner .text-white {
+      .prices-banner .text-white,
+      .prices-banner .text-gray-200,
+      .prices-banner .text-gray-300 {
         color: #111827 !important;
       }
 
-      .prices-banner .text-purple-200,
-      .prices-banner .text-purple-300 {
+      .prices-banner .text-gray-400,
+      .prices-subtext {
         color: #4b5563 !important;
       }
 
-      .prices-table thead th {
-        background-color: #f3f4f6;
+      .prices-back-btn,
+      .prices-control {
+        background-color: #eef1f5;
         color: #111827;
-        border-bottom: 1px solid #cbd5e1;
+        border-color: #d1d5db;
+      }
+
+      .prices-back-btn:hover {
+        background-color: #e5e7eb;
+      }
+
+      .prices-table thead th {
+        background-color: #eef1f5;
+        color: #1f2937;
+        border-bottom-color: #d1d5db;
       }
 
       .prices-table thead th:hover {
@@ -193,24 +237,12 @@
 
       .prices-table tbody tr {
         background-color: #ffffff;
-        border-bottom: 1px solid #e5e7eb;
+        border-bottom-color: #e5e7eb;
         color: #111827;
       }
 
       .prices-table tbody tr:hover {
-        background-color: #f9fafb;
-      }
-
-      .prices-subtext {
-        color: #4b5563 !important;
-      }
-
-      .prices-input,
-      .prices-select,
-      .prices-btn {
-        background-color: #ffffff !important;
-        color: #111827 !important;
-        border-color: #cbd5e1 !important;
+        background-color: #f1f5f9;
       }
 
       .status-rise-high,
@@ -244,46 +276,50 @@
 </head>
 <body>
   <header class="prices-banner px-4 py-3 flex flex-wrap items-center justify-between gap-3">
-    <div>
-      <div class="flex flex-wrap items-baseline gap-2">
-        <a
-  href="index.html"
-  aria-label="Back to Dashboard"
-  title="Back to Dashboard"
-  class="fdr-back-btn inline-flex items-center justify-center p-1.5 rounded bg-[#2b2e33] hover:bg-[#3a3f47] text-gray-100 border border-[#454b55] no-underline"
->
-  <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-    <path d="M19 12H5" />
-    <path d="M12 19l-7-7 7-7" />
-  </svg>
-</a> <span class="text-xs sm:text-sm font-semibold text-purple-200">Next Price Changes Happen in:</span>
-        <span id="price-countdown" class="text-lg sm:text-xl font-extrabold tracking-wide text-white">-- : -- : --</span>
-      </div>
-      <div id="price-update-local-hint" class="text-[11px] text-purple-300">
-        Daily price update check
+    <div class="flex items-center gap-3">
+      <a
+        href="index.html"
+        aria-label="Back to Dashboard"
+        title="Back to Dashboard"
+        class="prices-back-btn shrink-0"
+      >
+        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M19 12H5" />
+          <path d="M12 19l-7-7 7-7" />
+        </svg>
+      </a>
+
+      <div>
+        <div class="flex flex-wrap items-baseline gap-2">
+          <span class="text-xs sm:text-sm font-semibold text-gray-300">Next Price Changes Happen in:</span>
+          <span id="price-countdown" class="text-lg sm:text-xl font-extrabold tracking-wide text-white">-- : -- : --</span>
+        </div>
+        <div id="price-update-local-hint" class="text-[11px] text-gray-400">
+          Daily price update check
+        </div>
       </div>
     </div>
 
     <div class="text-left sm:text-right">
       <div id="price-last-updated" class="text-xs font-semibold text-white">Last updated: --</div>
-      <div class="text-[11px] text-purple-300">(Refreshes from live FPL transfer totals)</div>
+      <div class="text-[11px] text-gray-400">(Refreshes from live FPL transfer totals)</div>
     </div>
   </header>
 
-  <section class="px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 border-b border-[#3b1254] bg-[#1e0530] prices-input">
+  <section class="prices-toolbar px-4 py-2 flex flex-wrap items-center justify-between gap-2">
     <div class="flex flex-wrap items-center gap-2 text-xs">
       <input
         id="price-search-input"
         type="text"
         placeholder="Filter player or club..."
         oninput="renderPriceTable()"
-        class="prices-input bg-[#2a0842] border border-[#4c1d63] rounded px-2.5 py-1 text-white text-xs w-44"
+        class="prices-control px-2.5 py-1 text-xs w-44"
       />
 
       <select
         id="price-filter-select"
         onchange="renderPriceTable()"
-        class="prices-select bg-[#2a0842] border border-[#4c1d63] rounded px-2.5 py-1 text-white text-xs"
+        class="prices-control px-2.5 py-1 text-xs"
       >
         <option value="movers" selected>Risers &amp; Fallers (|Progress| &ge; 40%)</option>
         <option value="rises">Likely Rises</option>
@@ -299,17 +335,10 @@
         max="20.0"
         placeholder="Bought £m (opt)"
         oninput="renderPriceTable()"
-        class="prices-input bg-[#2a0842] border border-[#4c1d63] rounded px-2.5 py-1 text-white text-xs w-32"
+        class="prices-control px-2.5 py-1 text-xs w-32"
         title="Optional purchase price in £m to calculate your selling price"
       />
     </div>
-
-    <a
-      href="index.html"
-      class="prices-btn text-xs font-bold px-3 py-1 rounded bg-[#2d0a46] hover:bg-[#3d0e5e] text-white border border-[#5b2478] no-underline"
-    >
-      Dashboard
-    </a>
   </section>
 
   <main class="prices-table-wrap">
@@ -369,12 +398,6 @@
       return res.json();
     }
 
-    /* -----------------------------------------------------------------------
-       PRICE CHANGE THRESHOLD & VELOCITY MODEL
-       - Scales threshold with ownership (%) and current price
-       - Discounts noisy low-ownership/flagged fallers slightly
-       - Computes Progress (%) and Predicted Progress (%) from transfer flow
-       ----------------------------------------------------------------------- */
     function estimateThreshold(ownershipPct, isDrop) {
       let base = 24000;
       if (ownershipPct < 1) base = 6500;
@@ -385,7 +408,6 @@
       else if (ownershipPct < 50) base = 115000;
       else base = 165000;
 
-      // Price falls generally require a higher share of current owners selling
       if (isDrop) {
         base = Math.max(8500, Math.round(ownershipPct * 2600));
       }
@@ -419,7 +441,6 @@
         const tOut = Number(el.transfers_out_event || 0);
         const netTransfers = tIn - tOut;
 
-        // Estimate remaining daily pressure using event transfer ratio
         const totalActivity = tIn + tOut;
         const momentumRatio = totalActivity > 0 ? netTransfers / totalActivity : 0;
         const projectedNet = netTransfers + netTransfers * (0.04 + Math.max(-0.03, Math.min(0.08, momentumRatio * 0.08)));
@@ -433,7 +454,6 @@
           predictedPct = Math.min(250, Number(((projectedNet / riseThresh) * 100).toFixed(1)));
         } else {
           const dropThresh = estimateThreshold(ownership, true);
-          // Flagged / unavailable players experience heavier selling pressure
           const flagFactor = el.status === "i" || el.status === "s" || el.status === "u" ? 1.15 : 1.0;
           progressPct = Math.max(-250, Number(((netTransfers / dropThresh) * 100 * flagFactor).toFixed(1)));
           predictedPct = Math.max(-250, Number(((projectedNet / dropThresh) * 100 * flagFactor).toFixed(1)));
@@ -567,7 +587,7 @@
                   />
                   <div>
                     <div class="font-bold leading-tight">${escapeHtml(p.name)}</div>
-                    <div class="text-[11px] opacity-75 prices-subtext leading-tight">
+                    <div class="text-[11px] text-gray-400 prices-subtext leading-tight">
                       ${escapeHtml(p.club)} ${escapeHtml(p.pos)}
                     </div>
                   </div>
@@ -582,17 +602,14 @@
                 <span class="${p.trendClass}">${p.trendArrow} ${escapeHtml(p.trendLabel)}</span>
               </td>
               <td class="font-bold">&pound;${p.price.toFixed(1)}m</td>
-              <td class="opacity-80">${purchaseDisplay}</td>
-              <td class="opacity-80">${sellingDisplay}</td>
+              <td class="text-gray-300 prices-subtext">${purchaseDisplay}</td>
+              <td class="text-gray-300 prices-subtext">${sellingDisplay}</td>
             </tr>
           `;
         })
         .join("");
     }
 
-    /* -----------------------------------------------------------------------
-       COUNTDOWN TIMER TO NEXT DAILY PRICE CHANGE (01:30 UTC / 02:30 CET)
-       ----------------------------------------------------------------------- */
     function getNextPriceUpdateDate() {
       const now = new Date();
       const target = new Date(Date.UTC(
