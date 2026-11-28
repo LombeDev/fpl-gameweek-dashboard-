@@ -476,3 +476,105 @@ body {
     color: #ffffff !important;
   }
 }
+
+
+
+
+/* Automatic System Dark Mode (unless explicitly overridden to light) */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --nav-bg: rgba(18, 18, 22, 0.88);
+    --nav-border: rgba(255, 255, 255, 0.08);
+    --nav-text: #94a3b8;
+    --nav-active-text: #00ff87;
+    --nav-active-pill: rgba(0, 255, 135, 0.14);
+    --nav-shadow: 0 -4px 24px rgba(0, 0, 0, 0.4);
+  }
+}
+
+/* Manual Dark Mode Override */
+:root[data-theme="dark"] {
+  --nav-bg: rgba(18, 18, 22, 0.88);
+  --nav-border: rgba(255, 255, 255, 0.08);
+  --nav-text: #94a3b8;
+  --nav-active-text: #00ff87;
+  --nav-active-pill: rgba(0, 255, 135, 0.14);
+  --nav-shadow: 0 -4px 24px rgba(0, 0, 0, 0.4);
+}
+
+/* Mobile Bottom Nav */
+.mobile-bottom-nav {
+  position: fixed;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  z-index: 1000;
+  display: flex;
+  justify-content: space-around;
+  align-items: center;
+  height: calc(var(--nav-height) + env(safe-area-inset-bottom));
+  padding: 6px 8px calc(6px + env(safe-area-inset-bottom));
+  background: var(--nav-bg);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border-top: 1px solid var(--nav-border);
+  box-shadow: var(--nav-shadow);
+  transition: background-color 0.25s ease, border-color 0.25s ease;
+}
+
+.mobile-bottom-nav .nav-item {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  text-decoration: none;
+  color: var(--nav-text);
+  font-size: 0.72rem;
+  font-weight: 500;
+  -webkit-tap-highlight-color: transparent;
+  transition: color 0.2s ease, transform 0.15s ease;
+}
+
+.mobile-bottom-nav .nav-item:active {
+  transform: scale(0.94);
+}
+
+.mobile-bottom-nav .nav-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 52px;
+  height: 30px;
+  border-radius: 999px;
+  transition: background-color 0.2s ease;
+}
+
+.mobile-bottom-nav .nav-icon svg {
+  width: 20px;
+  height: 20px;
+}
+
+.mobile-bottom-nav .nav-item.active {
+  color: var(--nav-active-text);
+  font-weight: 600;
+}
+
+.mobile-bottom-nav .nav-item.active .nav-icon {
+  background: var(--nav-active-pill);
+}
+
+/* Prevent page content from hiding behind the nav on mobile */
+@media (max-width: 767px) {
+  body {
+    padding-bottom: calc(var(--nav-height) + env(safe-area-inset-bottom) + 12px);
+  }
+}
+
+/* Hide on tablets/desktop */
+@media (min-width: 768px) {
+  .mobile-bottom-nav {
+    display: none;
+  }
+}
