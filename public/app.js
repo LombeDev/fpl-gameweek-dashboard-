@@ -1405,3 +1405,22 @@ document.addEventListener("DOMContentLoaded", () => {
     }
   } catch (_) {}
 });
+
+
+
+
+
+
+const navItems = document.querySelectorAll('.mobile-bottom-nav .nav-item');
+
+navItems.forEach((item) => {
+  item.addEventListener('click', () => {
+    navItems.forEach((link) => {
+      link.classList.remove('active');
+      link.removeAttribute('aria-current');
+    });
+
+    item.classList.add('active');
+    item.setAttribute('aria-current', 'page');
+  });
+});
