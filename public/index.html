@@ -144,6 +144,15 @@
     <header class="bg-[#111317] border-b border-[#2c3037] px-3 py-2 flex items-center justify-between gap-2">
       <div class="flex items-center gap-3">
         <div class="fpl-logo-box" onclick="switchToLanding()" title="Switch team / Back to login">
+          <button
+  id="theme-toggle-btn"
+  type="button"
+  onclick="toggleThemeMode()"
+  class="text-[11px] font-bold px-2.5 py-1 rounded bg-[#2b2e33] hover:bg-[#3a3f47] text-gray-100 border border-[#454b55] cursor-pointer whitespace-nowrap"
+  aria-label="Toggle light or dark mode"
+>
+  Light Mode
+</button>
           <div class="fpl-logo-banner-sm">FPL GAMEWEEK</div>
         </div>
         <div class="hidden sm:flex items-center gap-2 text-xs text-gray-300">
