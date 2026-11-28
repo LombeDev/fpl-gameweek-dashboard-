@@ -509,3 +509,28 @@ body {
   font-size: 10.5px;
   color: #f3f4f6;
 }
+
+
+   @keyframes fplSpin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.fpl-spinner-wrap {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-height: 72px;
+  padding: 12px;
+}
+
+.fpl-spinner-green {
+  width: 26px;
+  height: 26px;
+  border: 3px solid rgba(74, 222, 128, 0.22);
+  border-top-color: #22c55e;
+  border-radius: 50%;
+  animation: fplSpin 0.75s linear infinite;
+}
