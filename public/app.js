@@ -1,8 +1,6 @@
 /* =========================================================================
    LIVE FPL ENDPOINT CONFIGURATION (NO DEFAULT TEAM ID)
    ========================================================================= */
-// fantasy.premierleague.com sends no CORS headers, so the browser calls this site's own
-// /api/* routes and the Cloudflare Worker forwards them to the FPL API.
 const API_BASE = "/api";
 
 const SESSION_KEY = "fpl.session"; // { teamId, leagueId } kept in localStorage, never in the URL
@@ -15,6 +13,7 @@ const appState = {
   activePitchView: false,
   oppPitchView: true,
   selectedOpponentId: null,
+  expandedLeagueEntryId: null, // Inline expand-down row in mini-league table
   col3Mode: "opponent",
   bottomSubTab: "other",
   expandedFixtureId: null,
@@ -29,11 +28,14 @@ const appState = {
   history: null,
   picksData: null,
   oppPicksData: null,
+  picksCacheByEntry: new Map(), // `${entryId}_${gw}` -> picksData
   livePlayersById: new Map(),
   standingsData: null,
   leagueEntryDetails: new Map(), // entryId -> { cap, chip, inPlay, toStart, gwNet }
   fixtures: []
 };
+
+let __deadlineIntervalId = null;
 
 /* =========================================================================
    FETCH & OFFICIAL FPL JERSEY HELPERS
@@ -51,6 +53,20 @@ async function fetchFplJson(endpointPath) {
     throw new Error(`${API_BASE} is not being served by the Worker (got ${type || "no content type"}). Run it with "npm run dev" or deploy it to Cloudflare Pages.`);
   }
   return res.json();
+}
+
+async function fetchPicksCached(entryId, gw) {
+  const key = `${entryId}_${gw}`;
+  if (appState.picksCacheByEntry.has(key)) {
+    return appState.picksCacheByEntry.get(key);
+  }
+  if (String(entryId) === String(appState.teamId) && appState.picksData && Number(appState.gw) === Number(gw)) {
+    appState.picksCacheByEntry.set(key, appState.picksData);
+    return appState.picksData;
+  }
+  const data = await fetchFplJson(`/entry/${entryId}/event/${gw}/picks/`);
+  appState.picksCacheByEntry.set(key, data);
+  return data;
 }
 
 function getOfficialShirtUrl(teamCode, isGoalkeeper = false) {
@@ -110,6 +126,72 @@ function setLoginError(msg) {
 function focusTeamIdInput() {
   const input = document.getElementById("team-id-input");
   if (input) input.focus();
+}
+
+/* =========================================================================
+   GAMEWEEK DEADLINE COUNTDOWN
+   ========================================================================= */
+function getTargetDeadlineEvent() {
+  if (!appState.events || !appState.events.length) return null;
+  if (appState.gw) {
+    const selectedEv = appState.events.find((e) => Number(e.id) === Number(appState.gw));
+    if (selectedEv && selectedEv.deadline_time) return selectedEv;
+  }
+  return (
+    appState.events.find((e) => e.is_next) ||
+    appState.events.find((e) => e.is_current) ||
+    appState.events[appState.events.length - 1]
+  );
+}
+
+function formatCountdownRemaining(deadlineIso) {
+  if (!deadlineIso) return "Deadline: --";
+  const targetMs = new Date(deadlineIso).getTime();
+  if (Number.isNaN(targetMs)) return "Deadline: --";
+
+  const diffMs = targetMs - Date.now();
+  if (diffMs <= 0) {
+    return "GW Deadline Passed";
+  }
+
+  const totalSec = Math.floor(diffMs / 1000);
+  const days = Math.floor(totalSec / 86400);
+  const hours = Math.floor((totalSec % 86400) / 3600);
+  const mins = Math.floor((totalSec % 3600) / 60);
+  const secs = totalSec % 60;
+
+  const pad = (n) => String(n).padStart(2, "0");
+  if (days > 0) {
+    return `GW Deadline: ${days}d ${pad(hours)}h ${pad(mins)}m ${pad(secs)}s`;
+  }
+  return `GW Deadline: ${pad(hours)}h ${pad(mins)}m ${pad(secs)}s`;
+}
+
+function updateDeadlineCountdown() {
+  const el = document.getElementById("gw-deadline-countdown");
+  if (!el) return;
+
+  const ev = getTargetDeadlineEvent();
+  if (!ev || !ev.deadline_time) {
+    el.textContent = "Deadline: --";
+    return;
+  }
+
+  const isPassed = new Date(ev.deadline_time).getTime() <= Date.now();
+  el.textContent = `GW ${ev.id} · ${formatCountdownRemaining(ev.deadline_time)}`;
+  el.title = `Deadline: ${new Date(ev.deadline_time).toLocaleString()}`;
+
+  if (isPassed) {
+    el.className = "text-[11px] font-semibold px-2 py-0.5 rounded bg-[#2b2e33] border border-[#3d424a] text-gray-300 whitespace-nowrap";
+  } else {
+    el.className = "text-[11px] font-semibold px-2 py-0.5 rounded bg-[#1b2e22] border border-[#2e6f40] text-[#4ade80] whitespace-nowrap";
+  }
+}
+
+function startDeadlineTicker() {
+  updateDeadlineCountdown();
+  if (__deadlineIntervalId) clearInterval(__deadlineIntervalId);
+  __deadlineIntervalId = setInterval(updateDeadlineCountdown, 1000);
 }
 
 /* =========================================================================
@@ -190,7 +272,9 @@ async function loadUserByTeamId(teamId, preferredLeagueId = null, preferredGw = 
     appState.history = historyData;
     appState.gw = resolvedGw;
     appState.selectedOpponentId = null;
+    appState.expandedLeagueEntryId = null;
     appState.oppPicksData = null;
+    appState.picksCacheByEntry.clear();
 
     const classicLeagues = (entryData.leagues && entryData.leagues.classic) || [];
     const miniLeagues = classicLeagues.filter((l) => l.league_type === "x");
@@ -208,6 +292,7 @@ async function loadUserByTeamId(teamId, preferredLeagueId = null, preferredGw = 
     if (gwSelect) gwSelect.value = String(appState.gw);
 
     await loadGameweekAndLeagueData();
+    startDeadlineTicker();
 
     document.getElementById("landing-view").classList.add("hidden");
     document.getElementById("dashboard-view").classList.remove("hidden");
@@ -246,18 +331,18 @@ async function loadGameweekAndLeagueData() {
   const [picksRes, liveRes, fixturesRes, standingsRes] = await Promise.all(requests);
 
   appState.picksData = picksRes;
+  appState.picksCacheByEntry.set(`${teamId}_${gw}`, picksRes);
   appState.livePlayersById = new Map((liveRes.elements || []).map((el) => [el.id, el]));
   appState.fixtures = fixturesRes || [];
   appState.standingsData = standingsRes || null;
   appState.leagueEntryDetails.clear();
 
+  updateDeadlineCountdown();
   await hydrateMiniLeagueDetails();
 
   if (appState.selectedOpponentId) {
     try {
-      appState.oppPicksData = String(appState.selectedOpponentId) === String(appState.teamId) && appState.picksData
-        ? appState.picksData
-        : await fetchFplJson(`/entry/${appState.selectedOpponentId}/event/${gw}/picks/`);
+      appState.oppPicksData = await fetchPicksCached(appState.selectedOpponentId, gw);
     } catch (_) {
       appState.oppPicksData = null;
     }
@@ -278,9 +363,7 @@ async function hydrateMiniLeagueDetails() {
   await Promise.all(
     slice.map(async (row) => {
       try {
-        const pData = String(row.entry) === String(appState.teamId) && appState.picksData
-          ? appState.picksData
-          : await fetchFplJson(`/entry/${row.entry}/event/${appState.gw}/picks/`);
+        const pData = await fetchPicksCached(row.entry, appState.gw);
 
         const starters = (pData.picks || []).filter((p) => p.position <= 11);
         const capPick = starters.find((p) => p.is_captain) || (pData.picks || []).find((p) => p.is_captain);
@@ -343,6 +426,7 @@ function switchToLanding() {
   appState.picksData = null;
   appState.standingsData = null;
   appState.selectedOpponentId = null;
+  appState.expandedLeagueEntryId = null;
   appState.oppPicksData = null;
 
   document.getElementById("dashboard-view").classList.add("hidden");
@@ -376,7 +460,7 @@ function copyShareLink() {
 }
 
 /* =========================================================================
-   MINI-LEAGUE SELECTOR & STANDINGS (FROM FPL LEAGUES API)
+   MINI-LEAGUE SELECTOR & STANDINGS WITH INLINE EXPAND-DOWN PITCH VIEW
    ========================================================================= */
 function getUserLeagues() {
   const classic = (appState.entry && appState.entry.leagues && appState.entry.leagues.classic) || [];
@@ -437,6 +521,7 @@ function toggleLeagueDropdown() {
 
 async function selectMiniLeague(leagueId) {
   appState.selectedLeagueId = String(leagueId);
+  appState.expandedLeagueEntryId = null;
   const menu = document.getElementById("league-dropdown-menu");
   if (menu) menu.classList.add("hidden");
   showToast("Loading league standings...");
@@ -463,6 +548,82 @@ function renderMoveArrow(rank, lastRank) {
   if (rank < lastRank) return `<span class="text-[#36b359] font-extrabold text-[11px]">^</span>`;
   if (rank > lastRank) return `<span class="text-[#e05252] font-extrabold text-[11px]">v</span>`;
   return `<span class="text-gray-400 font-bold text-[11px]">—</span>`;
+}
+
+function enrichPicksList(picksData) {
+  return ((picksData && picksData.picks) || []).map((pk) => {
+    const info = getPlayerInfo(pk.element);
+    return {
+      ...info,
+      positionSlot: pk.position,
+      isCap: Boolean(pk.is_captain),
+      isVice: Boolean(pk.is_vice_captain),
+      isSub: pk.position > 11,
+      displayPts: pk.position <= 11 ? info.pts * (pk.multiplier || 1) : info.pts
+    };
+  });
+}
+
+function buildInlineLeaguePitchDrawer(entryId, row) {
+  const cachedPicks = appState.picksCacheByEntry.get(`${entryId}_${appState.gw}`);
+  const enriched = enrichPicksList(cachedPicks);
+
+  if (!enriched.length) {
+    return `
+      <div class="league-expand-card text-xs text-gray-300 text-center py-3">
+        Loading ${escapeHtml(row.entry_name)} pitch &amp; players...
+      </div>
+    `;
+  }
+
+  const starters = enriched.filter((p) => !p.isSub);
+  const subs = enriched.filter((p) => p.isSub);
+
+  return `
+    <div class="league-expand-card space-y-2">
+      <div class="flex items-center justify-between gap-2 pb-1 border-b border-[#353941]">
+        <div class="min-w-0">
+          <div class="text-xs font-bold text-white truncate">
+            ${escapeHtml(row.entry_name)} <span class="font-normal text-gray-400">(${escapeHtml(row.player_name)})</span>
+          </div>
+          <div class="text-[10.5px] text-gray-400">
+            XI: ${starters.length} players · Bench: ${subs.length} players
+          </div>
+        </div>
+        <button
+          type="button"
+          onclick="event.stopPropagation(); closeExpandedLeagueRow();"
+          class="text-[10.5px] font-bold px-2 py-0.5 rounded bg-[#2b2e33] hover:bg-[#3a3f47] text-gray-200 border border-[#454b55] cursor-pointer shrink-0"
+        >
+          Collapse
+        </button>
+      </div>
+
+      ${buildPitchHtml(enriched)}
+
+      <div class="pt-1">
+        <div class="text-[10px] font-bold uppercase tracking-wider text-gray-400 mb-1">
+          Squad Players (${enriched.length})
+        </div>
+        <div class="flex flex-wrap gap-1">
+          ${enriched.map((p) => `
+            <span class="league-player-chip" title="${escapeHtml(p.name)} (${escapeHtml(p.teamShort)}) - ${p.displayPts} pts">
+              ${renderOfficialJerseyHtml(p.teamCode, p.isGoalkeeper, "w-3.5 h-3.5")}
+              <span class="font-semibold">${escapeHtml(p.name)}</span>
+              ${p.isCap ? `<span class="cap-badge">C</span>` : ""}
+              ${p.isVice ? `<span class="cap-badge bg-gray-700">V</span>` : ""}
+              <span class="text-[#4ade80] font-bold">${p.displayPts}</span>
+            </span>
+          `).join("")}
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+function closeExpandedLeagueRow() {
+  appState.expandedLeagueEntryId = null;
+  renderStandingsTable();
 }
 
 function renderStandingsTable() {
@@ -526,10 +687,12 @@ function renderStandingsTable() {
   }
 
   tbody.innerHTML = results.map((row) => {
-    const isUser = String(row.entry) === String(appState.teamId);
-    const isOpp = String(row.entry) === String(appState.selectedOpponentId);
+    const entryKey = String(row.entry);
+    const isUser = entryKey === String(appState.teamId);
+    const isOpp = entryKey === String(appState.selectedOpponentId);
+    const isExpanded = entryKey === String(appState.expandedLeagueEntryId);
     const rowClass = isUser ? "active-manager-row" : (isOpp ? "opponent-selected-row" : "");
-    const details = appState.leagueEntryDetails.get(String(row.entry)) || {
+    const details = appState.leagueEntryDetails.get(entryKey) || {
       cap: "-",
       chip: null,
       inPlay: 0,
@@ -537,7 +700,7 @@ function renderStandingsTable() {
       gwNet: row.event_total
     };
 
-    return `
+    const mainRowHtml = `
       <tr class="${rowClass} cursor-pointer" onclick="selectOpponent('${row.entry}')">
         <td class="pl-2 align-top pt-1.5">
           <div class="font-bold text-white leading-none">${row.rank}</div>
@@ -548,12 +711,12 @@ function renderStandingsTable() {
             <span
               onclick="event.stopPropagation(); selectOpponent('${row.entry}')"
               class="hover:underline cursor-pointer"
-              title="Open ${escapeHtml(row.entry_name)} Pitch View"
+              title="Expand &amp; view ${escapeHtml(row.entry_name)} pitch"
             >${escapeHtml(row.entry_name)}</span>
             <span
               onclick="event.stopPropagation(); selectOpponent('${row.entry}')"
               class="font-normal text-[11px] hover:underline cursor-pointer ${isUser ? "text-blue-100" : "text-gray-300"}"
-              title="Open ${escapeHtml(row.player_name)}'s Pitch View"
+              title="Expand &amp; view ${escapeHtml(row.player_name)}'s pitch"
             >(${escapeHtml(row.player_name)})</span>
           </div>
           <div class="flex items-center gap-1.5 mt-0.5 text-[11px] ${isUser ? "text-blue-100" : "text-gray-300"}">
@@ -569,6 +732,12 @@ function renderStandingsTable() {
         <td class="text-right pr-2 font-bold text-white">${row.total}</td>
       </tr>
     `;
+
+    const expandedRowHtml = isExpanded
+      ? `<tr class="league-expand-row"><td colspan="6">${buildInlineLeaguePitchDrawer(entryKey, row)}</td></tr>`
+      : "";
+
+    return mainRowHtml + expandedRowHtml;
   }).join("");
 }
 
@@ -658,21 +827,10 @@ function renderActiveTeamPanel() {
     ? `Rank #${Number(activeLeague.entry_rank).toLocaleString()}`
     : "-";
 
-  const picks = (picksData && picksData.picks) || [];
-  const enrichedPicks = picks.map((pk) => {
-    const info = getPlayerInfo(pk.element);
-    const mult = pk.multiplier || 1;
-    const displayPts = pk.position <= 11 ? info.pts * mult : info.pts;
-    return {
-      ...info,
-      positionSlot: pk.position,
-      isCap: Boolean(pk.is_captain),
-      isVice: Boolean(pk.is_vice_captain),
-      isSub: pk.position > 11,
-      displayPts,
-      imp: Math.round(info.selectedByPercent)
-    };
-  });
+  const enrichedPicks = enrichPicksList(picksData).map((p) => ({
+    ...p,
+    imp: Math.round(p.selectedByPercent)
+  }));
 
   const tbody = document.getElementById("active-squad-tbody");
   tbody.innerHTML = enrichedPicks.map((p) => {
@@ -815,10 +973,14 @@ function renderBottomSubTabTable(currentPicks = []) {
 }
 
 /* =========================================================================
-   COLUMN 3: OPPONENT COMPARISON & PITCH VIEW ON TEAM / MANAGER CLICK
+   COLUMN 3: OPPONENT COMPARISON & EXPAND-DOWN PITCH VIEW ON TEAM CLICK
    ========================================================================= */
 async function selectOpponent(entryId) {
-  appState.selectedOpponentId = String(entryId);
+  const key = String(entryId);
+  const alreadyExpanded = String(appState.expandedLeagueEntryId) === key;
+
+  appState.selectedOpponentId = key;
+  appState.expandedLeagueEntryId = alreadyExpanded ? null : key;
   appState.col3Mode = "opponent";
   appState.oppPitchView = true;
 
@@ -829,6 +991,7 @@ async function selectOpponent(entryId) {
   }
 
   renderStandingsTable();
+
   const titleEl = document.getElementById("opponent-panel-title");
   const areaEl = document.getElementById("col3-content-area");
   if (titleEl) titleEl.textContent = "Loading squad...";
@@ -836,13 +999,13 @@ async function selectOpponent(entryId) {
 
   if (appState.gw) {
     try {
-      appState.oppPicksData = String(entryId) === String(appState.teamId) && appState.picksData
-        ? appState.picksData
-        : await fetchFplJson(`/entry/${entryId}/event/${appState.gw}/picks/`);
+      appState.oppPicksData = await fetchPicksCached(key, appState.gw);
     } catch (_) {
       appState.oppPicksData = null;
     }
   }
+
+  renderStandingsTable();
   renderCol3Panel();
 }
 
@@ -930,7 +1093,7 @@ function renderCol3Panel() {
   const oppRow = results.find((r) => String(r.entry) === String(appState.selectedOpponentId));
   if (!oppRow) {
     titleEl.textContent = "Select Team";
-    areaEl.innerHTML = `<div class="text-gray-300">Click on a team name or manager from your league to view their pitch lineup.</div>`;
+    areaEl.innerHTML = `<div class="text-gray-300">Click on a team name or manager from your league to expand their pitch lineup and view their players.</div>`;
     return;
   }
 
@@ -941,16 +1104,7 @@ function renderCol3Panel() {
 
   titleEl.textContent = oppRow.entry_name;
 
-  const oppPicks = ((appState.oppPicksData && appState.oppPicksData.picks) || []).map((pk) => {
-    const info = getPlayerInfo(pk.element);
-    return {
-      ...info,
-      isCap: Boolean(pk.is_captain),
-      isVice: Boolean(pk.is_vice_captain),
-      isSub: pk.position > 11,
-      displayPts: pk.position <= 11 ? info.pts * (pk.multiplier || 1) : info.pts
-    };
-  });
+  const oppPicks = enrichPicksList(appState.oppPicksData);
 
   areaEl.innerHTML = `
     <div class="space-y-2.5">
@@ -1165,7 +1319,6 @@ function renderAllDashboardPanels() {
 
 document.addEventListener("DOMContentLoaded", () => {
   initTooltips();
-  // Strip any legacy #team=... hash so IDs never appear in the address bar; restore from localStorage instead.
   if (window.location.hash) {
     try {
       window.history.replaceState(null, "", window.location.pathname + window.location.search);
