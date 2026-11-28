@@ -1,0 +1,13 @@
+{
+  "name": "fpl-gameweek-dashboard",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "build": "echo \"No build step: public/ is served as it is and functions/ is compiled by Cloudflare\"",
+    "dev": "wrangler pages dev public",
+    "deploy": "wrangler pages deploy public"
+  },
+  "devDependencies": {
+    "wrangler": "^4.169.0"
+  }
+}

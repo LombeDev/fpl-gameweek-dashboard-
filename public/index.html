@@ -1,0 +1,488 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FPL Gameweek - Live Fantasy Premier League Dashboard</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div id="floating-tooltip"></div>
+
+  <div id="toast-banner" class="fixed bottom-4 right-4 z-50 hidden bg-[#111317] border border-[#007acc] text-white text-xs px-3.5 py-2.5 rounded shadow-xl flex items-center gap-2">
+    <span class="w-2 h-2 rounded-full bg-[#007acc]"></span>
+    <span id="toast-text"></span>
+  </div>
+
+  <!-- VIEW 1: LANDING / LOGIN SCREEN -->
+  <section id="landing-view" class="hero-landing flex flex-col justify-between">
+    <div class="crowd-bokeh"></div>
+    <svg class="hero-diagonal-shapes" viewBox="0 0 440 280" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <polygon points="180,280 440,40 440,280" fill="#FFFFFF" />
+      <polygon points="80,280 340,20 385,20 125,280" fill="#FFFFFF" />
+      <polygon points="20,280 260,40 282,40 42,280" fill="#FFFFFF" />
+    </svg>
+
+    <header class="relative z-10 px-6 sm:px-12 pt-5 flex items-center justify-between">
+      <div class="fpl-logo-box" onclick="focusTeamIdInput()">
+        <svg class="fpl-logo-ball" viewBox="0 0 80 40" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <path d="M8 40C8 22.3269 22.3269 8 40 8C57.6731 8 72 22.3269 72 40H8Z" fill="#FFFFFF" stroke="#111111" stroke-width="3"/>
+          <polygon points="40,18 32,24 35,34 45,34 48,24" fill="#FF9D00" stroke="#111111" stroke-width="2"/>
+          <polygon points="21,23 15,31 20,39 28,36 27,27" fill="#FF9D00" stroke="#111111" stroke-width="2"/>
+          <polygon points="59,23 65,31 60,39 52,36 53,27" fill="#FF9D00" stroke="#111111" stroke-width="2"/>
+          <line x1="40" y1="8" x2="40" y2="18" stroke="#111111" stroke-width="2"/>
+          <line x1="27" y1="27" x2="32" y2="24" stroke="#111111" stroke-width="2"/>
+          <line x1="53" y1="27" x2="48" y2="24" stroke="#111111" stroke-width="2"/>
+        </svg>
+        <div class="fpl-logo-banner">FPL GAMEWEEK</div>
+      </div>
+    </header>
+
+    <main class="relative z-10 flex-1 max-w-7xl w-full mx-auto px-6 sm:px-12 grid grid-cols-1 lg:grid-cols-12 items-center gap-6 py-6">
+      <div class="lg:col-span-5 z-20">
+        <h1 class="text-white font-extrabold text-4xl sm:text-5xl xl:text-[56px] leading-[1.08] tracking-tight drop-shadow-[0_2px_6px_rgba(0,0,0,0.28)]">
+          THE COMPLETE<br />
+          FPL DASHBOARD
+        </h1>
+        <p class="mt-4 text-white/90 text-sm sm:text-base font-medium max-w-md drop-shadow">
+          Enter your numeric FPL Team ID to load your live squad, manager profile, mini-leagues, and gameweek feed.
+        </p>
+      </div>
+
+      <div class="lg:col-span-4 flex justify-center items-end self-end pointer-events-none select-none -mb-6">
+        <svg class="w-64 sm:w-80 lg:w-96 h-auto drop-shadow-[0_10px_22px_rgba(0,0,0,0.45)]" viewBox="0 0 360 410" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <linearGradient id="skinGrad" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stop-color="#4a4a4a"/>
+              <stop offset="55%" stop-color="#2a2a2a"/>
+              <stop offset="100%" stop-color="#141414"/>
+            </linearGradient>
+            <linearGradient id="jerseyBody" x1="0" y1="0" x2="1" y2="0">
+              <stop offset="0%" stop-color="#5d5d5d"/>
+              <stop offset="50%" stop-color="#7c7c7c"/>
+              <stop offset="100%" stop-color="#474747"/>
+            </linearGradient>
+          </defs>
+          <path d="M165 65C162 45 182 32 204 35C225 38 236 54 233 74C231 85 225 94 221 98L174 96C169 88 167 77 165 65Z" fill="#181818"/>
+          <path d="M174 72C174 56 187 47 202 49C217 51 226 62 224 79C222 96 213 112 199 113C185 114 174 98 174 72Z" fill="url(#skinGrad)"/>
+          <ellipse cx="203" cy="92" rx="8" ry="9" fill="#0f0f0f"/>
+          <path d="M197 87H209" stroke="#e5e5e5" stroke-width="2.2" stroke-linecap="round"/>
+          <path d="M184 109L180 138L216 140L212 110Z" fill="#232323"/>
+          <path d="M126 168L72 228L94 248L142 196Z" fill="#222222"/>
+          <path d="M248 178L278 275L250 284L226 205Z" fill="#262626"/>
+          <path d="M122 152C145 136 175 132 198 133C222 134 246 142 260 162L248 315L134 312L122 152Z" fill="url(#jerseyBody)"/>
+          <path d="M122 152L96 196L126 218L145 178Z" fill="#f2f2f2"/>
+          <path d="M242 150L268 206L238 218L224 172Z" fill="#ededed"/>
+          <path d="M174 134C186 148 206 148 218 135" stroke="#ffffff" stroke-width="5" stroke-linecap="round"/>
+          <path d="M112 172L134 150M118 178L140 156" stroke="#2a2a2a" stroke-width="2.5"/>
+          <path d="M252 172L232 150M246 178L226 156" stroke="#2a2a2a" stroke-width="2.5"/>
+          <path d="M214 176H228V190C228 196 221 200 221 200C221 200 214 196 214 190V176Z" fill="#d9d9d9" stroke="#222" stroke-width="1.5"/>
+          <text x="190" y="232" text-anchor="middle" fill="#ffffff" font-family="Inter, sans-serif" font-weight="800" font-size="22" letter-spacing="0.5" transform="rotate(-4 190 232)">Emirates</text>
+          <text x="190" y="254" text-anchor="middle" fill="#f3f3f3" font-family="Inter, sans-serif" font-weight="700" font-size="15" letter-spacing="1" transform="rotate(-4 190 254)">FLY BETTER</text>
+          <path d="M134 312L248 315L258 408H198L192 365L182 408H124L134 312Z" fill="#f4f4f4"/>
+          <path d="M134 312L248 315" stroke="#222222" stroke-width="4"/>
+        </svg>
+      </div>
+
+      <div class="lg:col-span-3 z-20 flex flex-col gap-5">
+        <div>
+          <label for="team-id-input" class="block text-[#1c283d] font-bold text-lg mb-1.5">Your Team Id</label>
+          <div class="flex items-stretch gap-2.5">
+            <input
+              id="team-id-input"
+              type="text"
+              inputmode="numeric"
+              placeholder="e.g. 123456"
+              value=""
+              onkeydown="if(event.key==='Enter') handleTeamIdSubmit()"
+              class="w-40 sm:w-44 bg-white text-gray-800 placeholder-gray-400 text-xs font-semibold px-3.5 py-3 rounded border-2 border-[#3b82f6] focus:outline-none shadow-sm"
+            />
+            <button
+              id="login-go-btn"
+              type="button"
+              onclick="handleTeamIdSubmit()"
+              class="bg-[#1c2e4e] hover:bg-[#14223b] disabled:opacity-60 text-white font-bold text-xs px-4 py-2 rounded leading-tight tracking-wide shadow transition cursor-pointer uppercase"
+            >
+              LETS<br />GO
+            </button>
+          </div>
+          <p id="login-error-msg" class="mt-1.5 text-xs font-semibold text-[#111317] bg-white/85 px-2 py-1 rounded hidden"></p>
+        </div>
+
+        <div>
+          <label for="team-name-input" class="block text-[#1c283d] font-bold text-lg mb-1.5">Or Your Team Name</label>
+          <div class="flex items-stretch gap-2.5">
+            <input
+              id="team-name-input"
+              type="text"
+              placeholder="TEAM NAME"
+              onkeydown="if(event.key==='Enter') handleTeamNameSubmit()"
+              class="w-40 sm:w-44 bg-white text-gray-800 placeholder-gray-400 text-xs font-semibold px-3.5 py-3 rounded border border-gray-300 focus:border-[#3b82f6] focus:outline-none shadow-sm"
+            />
+            <button
+              type="button"
+              onclick="handleTeamNameSubmit()"
+              class="bg-[#1c2e4e] hover:bg-[#14223b] text-white font-bold text-xs px-4 py-3 rounded tracking-wide shadow transition cursor-pointer uppercase"
+            >
+              SEARCH
+            </button>
+          </div>
+          <p class="mt-1 text-[11px] text-[#1c283d]/90 font-medium">
+            FPL's public API searches by numeric Team ID—enter your Team ID above or a Team ID in the search box.
+          </p>
+        </div>
+      </div>
+    </main>
+  </section>
+
+  <!-- VIEW 2: MAIN 4-COLUMN LIVE FPL DASHBOARD -->
+  <section id="dashboard-view" class="hidden min-h-screen flex flex-col bg-[#181a1d]">
+    <header class="bg-[#111317] border-b border-[#2c3037] px-3 py-2 flex items-center justify-between gap-2">
+      <div class="flex items-center gap-3">
+        <div class="fpl-logo-box" onclick="switchToLanding()" title="Switch Team ID / Back to Login">
+          <div class="fpl-logo-banner-sm">FPL GAMEWEEK</div>
+        </div>
+        <div class="hidden sm:flex items-center gap-2 text-xs text-gray-300">
+          <span id="header-team-id-pill" class="bg-[#23262b] border border-[#3d424a] text-[#3ea6ff] font-bold px-2 py-0.5 rounded">
+            Team ID: -
+          </span>
+          <button
+            type="button"
+            onclick="switchToLanding()"
+            class="text-[11px] text-gray-400 hover:text-white underline cursor-pointer"
+          >
+            Change Team ID
+          </button>
+        </div>
+      </div>
+
+      <div class="flex flex-col items-end gap-1.5">
+        <div class="relative">
+          <button
+            type="button"
+            id="league-dropdown-btn"
+            onclick="toggleLeagueDropdown()"
+            class="bg-[#0084D1] hover:bg-[#0073b8] text-white font-bold text-xs sm:text-sm pl-3.5 pr-3 py-1.5 rounded cursor-pointer focus:outline-none shadow-sm flex items-center gap-2 transition"
+          >
+            <span id="selected-league-label">Select League</span>
+            <span id="selected-league-rank-badge" class="bg-black/25 text-[10.5px] font-semibold px-1.5 py-0.5 rounded">-</span>
+            <span class="text-[10px] ml-0.5">▼</span>
+          </button>
+
+          <div
+            id="league-dropdown-menu"
+            class="hidden absolute right-0 mt-1 w-80 sm:w-96 bg-[#1e2126] border border-[#454b54] rounded shadow-2xl z-50 overflow-hidden"
+          >
+            <div class="bg-[#15171b] px-3 py-2 border-b border-[#343840] flex items-center justify-between">
+              <span id="league-menu-owner-label" class="text-[11px] font-bold uppercase tracking-wider text-gray-300">Your Mini-Leagues</span>
+              <span id="league-menu-gw-tag" class="text-[10.5px] text-[#3ea6ff] font-semibold">GW -</span>
+            </div>
+            <div id="league-options-list" class="max-h-80 overflow-y-auto divide-y divide-[#2c3037]"></div>
+          </div>
+        </div>
+
+        <div class="relative">
+          <select
+            id="gw-selector"
+            onchange="handleGwChange(this.value)"
+            class="appearance-none bg-[#0084D1] hover:bg-[#0073b8] text-white font-bold text-xs sm:text-sm pl-3.5 pr-7 py-1 rounded cursor-pointer focus:outline-none shadow-sm"
+          ></select>
+          <span class="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-white text-[10px]">▼</span>
+        </div>
+      </div>
+    </header>
+
+    <div class="px-2 pt-2 grid grid-cols-1 md:grid-cols-2 xl:grid-cols-12 gap-2">
+      <div class="hidden xl:block xl:col-span-6"></div>
+      <div class="xl:col-span-3 flex items-end gap-0.5">
+        <button
+          type="button"
+          id="tab-opponent-btn"
+          onclick="setCol3Mode('opponent')"
+          class="bg-[#2b2e33] text-white text-xs font-semibold px-3 py-1.5 rounded-t border-t border-x border-[#3d424a] cursor-pointer"
+        >
+          Opponent
+        </button>
+        <div class="relative">
+          <button
+            type="button"
+            id="tab-more-btn"
+            onclick="toggleMoreDropdown()"
+            class="bg-[#f3f4f6] hover:bg-white text-[#007acc] text-xs font-semibold px-3 py-1.5 rounded-t cursor-pointer flex items-center gap-1"
+          >
+            <span>More</span>
+            <span class="text-[9px]">▾</span>
+          </button>
+          <div
+            id="more-dropdown-menu"
+            class="hidden absolute left-0 mt-0.5 w-44 bg-white text-gray-800 rounded shadow-xl border border-gray-200 z-40 py-1 text-xs"
+          >
+            <button type="button" onclick="setCol3Mode('stats')" class="w-full text-left px-3 py-1.5 hover:bg-gray-100 font-medium">League Captaincy Stats</button>
+            <button type="button" onclick="setCol3Mode('chips')" class="w-full text-left px-3 py-1.5 hover:bg-gray-100 font-medium">Chip Usage Breakdown</button>
+            <button type="button" onclick="setCol3Mode('eo')" class="w-full text-left px-3 py-1.5 hover:bg-gray-100 font-medium">Effective Ownership (EO)</button>
+          </div>
+        </div>
+      </div>
+      <div class="hidden xl:block xl:col-span-3"></div>
+    </div>
+
+    <main class="px-2 pb-4 grid grid-cols-1 md:grid-cols-2 xl:grid-cols-12 gap-2 flex-1 items-start">
+      <!-- COLUMN 1: LEAGUE STANDINGS -->
+      <div class="xl:col-span-3 panel-card">
+        <div class="panel-header gap-2">
+          <div class="min-w-0">
+            <h2 id="standings-league-title" class="text-[14.5px] font-bold text-white tracking-tight truncate">League Standings</h2>
+            <div id="standings-league-subtitle" class="text-[10.5px] text-gray-400 leading-tight">-</div>
+          </div>
+
+          <div class="relative">
+            <button
+              type="button"
+              id="standings-view-btn"
+              onclick="toggleStandingsViewMenu()"
+              class="bg-[#007acc] hover:bg-[#006bb3] text-white text-xs font-semibold px-2.5 py-1.5 rounded flex items-center gap-1.5 cursor-pointer shadow-sm"
+            >
+              <svg class="w-3.5 h-3.5" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6">
+                <line x1="2" y1="4" x2="14" y2="4"/>
+                <line x1="2" y1="8" x2="14" y2="8"/>
+                <line x1="2" y1="12" x2="14" y2="12"/>
+              </svg>
+              <span id="current-view-label">Standard View</span>
+              <span class="text-[9px] ml-0.5">▼</span>
+            </button>
+
+            <div
+              id="standings-view-menu"
+              class="hidden absolute right-0 mt-1 w-44 bg-white text-gray-800 rounded shadow-2xl border border-gray-200 z-40 py-1.5 text-[13px]"
+            >
+              <button type="button" onclick="setStandingsView('Standard View')" class="w-full text-left px-3.5 py-2 hover:bg-gray-100 flex items-center gap-2.5 font-medium">
+                <span class="text-gray-600">☰</span> Standard View
+              </button>
+              <button type="button" onclick="setStandingsView('Compact View')" class="w-full text-left px-3.5 py-2 hover:bg-gray-100 flex items-center gap-2.5 font-medium">
+                <span class="text-gray-600">≡</span> Compact View
+              </button>
+              <button type="button" onclick="setStandingsView('Season View')" class="w-full text-left px-3.5 py-2 hover:bg-gray-100 flex items-center gap-2.5 font-medium">
+                <span class="text-gray-600">📅</span> Season View
+              </button>
+              <button type="button" onclick="setStandingsView('Past Seasons')" class="w-full text-left px-3.5 py-2 hover:bg-gray-100 flex items-center gap-2.5 font-medium">
+                <span class="text-gray-600">↺</span> Past Seasons
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div class="overflow-x-auto">
+          <table class="dense-table" id="standings-table">
+            <thead id="standings-thead"></thead>
+            <tbody id="standings-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- COLUMN 2: ACTIVE MANAGER TEAM -->
+      <div class="xl:col-span-3 panel-card">
+        <div class="panel-header">
+          <div class="flex items-center gap-1.5 min-w-0">
+            <h2 id="active-team-title" class="text-[15px] font-bold text-white truncate">-</h2>
+            <span id="panel-team-id-badge" class="text-[10.5px] font-semibold bg-[#181a1d] text-gray-300 border border-[#3d424a] px-1.5 py-0.5 rounded shrink-0">#-</span>
+          </div>
+
+          <div class="flex items-center gap-2 shrink-0">
+            <div class="toggle-pill" id="active-pitch-toggle" onclick="toggleActivePitchView()" role="switch" aria-checked="false">
+              <div class="toggle-knob"></div>
+            </div>
+            <span class="text-xs font-semibold text-white">Pitch View</span>
+            <button
+              type="button"
+              onclick="copyShareLink()"
+              class="text-gray-300 hover:text-white p-1 rounded cursor-pointer"
+              title="Copy Team Share Link"
+            >
+              <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+                <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/>
+                <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/>
+              </svg>
+            </button>
+          </div>
+        </div>
+
+        <div class="p-2.5 border-b border-[#3d424a] relative text-xs">
+          <div class="pr-20 space-y-1">
+            <div class="grid grid-cols-12">
+              <span class="col-span-5 text-gray-300">Name</span>
+              <span id="meta-name" class="col-span-7 text-white font-medium">-</span>
+            </div>
+            <div class="grid grid-cols-12">
+              <span class="col-span-5 text-gray-300">FPL History</span>
+              <span class="col-span-7 text-gray-200 truncate">
+                <a id="meta-seasons-link" href="javascript:void(0)" class="text-[#3ea6ff] hover:underline font-medium">-</a>
+                <span id="meta-history-sub" class="text-gray-300"></span>
+              </span>
+            </div>
+            <div class="grid grid-cols-12">
+              <span class="col-span-5 text-gray-300">Total Points</span>
+              <span id="meta-total-pts" class="col-span-7 text-white font-medium">-</span>
+            </div>
+            <div class="grid grid-cols-12">
+              <span class="col-span-5 text-gray-300">GW Points</span>
+              <span id="meta-gw-pts" class="col-span-7 text-white font-medium">-</span>
+            </div>
+            <div class="grid grid-cols-12">
+              <span class="col-span-5 text-gray-300">Transfers</span>
+              <span id="meta-transfers" class="col-span-7 text-[#3ea6ff] font-medium">-</span>
+            </div>
+            <div class="grid grid-cols-12">
+              <span class="col-span-5 text-gray-300">Live Rank</span>
+              <span class="col-span-7 text-[#3ea6ff] font-medium flex items-center gap-1 flex-wrap">
+                <span id="meta-live-rank">-</span>
+                <span id="meta-rank-arrow" class="font-bold"></span>
+                <span id="meta-gw-rank" class="text-gray-200 font-normal"></span>
+                <span class="q-help" data-tooltip="Overall and gameweek rank from FPL history/entry endpoints.">?</span>
+              </span>
+            </div>
+            <div class="grid grid-cols-12">
+              <span class="col-span-5 text-gray-300">Chip</span>
+              <span id="meta-chip-row" class="col-span-7 text-gray-200 flex items-center gap-1 flex-wrap">-</span>
+            </div>
+            <div class="grid grid-cols-12">
+              <span class="col-span-5 text-gray-300">Team Value</span>
+              <span id="meta-team-value" class="col-span-7 text-white font-medium">-</span>
+            </div>
+          </div>
+
+          <div class="absolute top-2.5 right-2.5 flex flex-col items-center gap-1.5">
+            <div class="w-16 bg-[#5a5e66] border border-[#777c87] rounded text-center overflow-hidden shadow">
+              <div class="text-[10px] font-semibold text-gray-200 pt-0.5 leading-tight">GW Net</div>
+              <div id="box-gw-net" class="text-[22px] font-bold text-white leading-tight pb-0.5">-</div>
+            </div>
+            <div class="w-16 bg-[#2e8b3c] border border-[#44ad54] rounded text-center py-1 px-1 shadow">
+              <div class="text-[10px] font-bold text-white flex items-center justify-center gap-0.5 leading-tight">
+                <span>Safety</span>
+                <span class="inline-flex items-center justify-center w-3 h-3 rounded-full border border-white/80 text-[8px]">?</span>
+              </div>
+              <div id="box-safety" class="text-[11px] font-bold text-white leading-tight mt-0.5">-</div>
+            </div>
+          </div>
+        </div>
+
+        <div id="active-squad-list-container" class="overflow-x-auto">
+          <table class="dense-table">
+            <thead>
+              <tr>
+                <th class="text-left pl-2">Player</th>
+                <th class="text-left">Status</th>
+                <th class="text-right">Pts</th>
+                <th class="text-right pr-2">
+                  <span class="inline-flex items-center gap-1">
+                    Imp <span class="q-help" data-tooltip="Effective Ownership Impact from live player ownership in the selected league.">?</span>
+                  </span>
+                </th>
+              </tr>
+            </thead>
+            <tbody id="active-squad-tbody"></tbody>
+          </table>
+        </div>
+
+        <div id="active-squad-pitch-container" class="hidden p-2"></div>
+
+        <div class="border-t-2 border-[#1b1d21] mt-1">
+          <div class="flex items-center bg-[#23262b] border-b border-[#3d424a] px-2 pt-1.5 gap-1">
+            <button
+              type="button"
+              id="subtab-other-players"
+              onclick="setBottomSubTab('other')"
+              class="bg-[#2b2e33] text-white text-xs font-semibold px-3 py-1.5 rounded-t border-t border-x border-[#3d424a] cursor-pointer"
+            >
+              Other Important Players
+            </button>
+            <button
+              type="button"
+              id="subtab-transfer-suggestions"
+              onclick="setBottomSubTab('transfers')"
+              class="bg-[#1b1d21] hover:bg-[#26292e] text-gray-300 text-xs font-semibold px-3 py-1.5 rounded-t cursor-pointer"
+            >
+              Transfer Suggestions
+            </button>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="dense-table">
+              <thead>
+                <tr>
+                  <th class="text-left pl-2">Player</th>
+                  <th class="text-left">Status</th>
+                  <th class="text-right">Pts</th>
+                  <th class="text-right pr-2">Imp</th>
+                </tr>
+              </thead>
+              <tbody id="bottom-players-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- COLUMN 3: OPPONENT COMPARISON / MORE STATS -->
+      <div class="xl:col-span-3 panel-card">
+        <div class="panel-header">
+          <h2 id="opponent-panel-title" class="text-[15px] font-bold text-gray-200 truncate">Select Team</h2>
+          <div class="flex items-center gap-2 shrink-0">
+            <div class="toggle-pill" id="opp-pitch-toggle" onclick="toggleOppPitchView()" role="switch" aria-checked="false">
+              <div class="toggle-knob"></div>
+            </div>
+            <span class="text-xs font-semibold text-gray-300">Pitch View</span>
+          </div>
+        </div>
+
+        <div id="col3-content-area" class="p-3 text-xs text-gray-300">
+          Click on a team from your league to compare with your own team.
+        </div>
+      </div>
+
+      <!-- COLUMN 4: MY FEED & MATCHES -->
+      <div class="xl:col-span-3 flex flex-col gap-2">
+        <div class="panel-card">
+          <div class="p-2.5 border-b border-[#3d424a]">
+            <h2 class="text-[15px] font-bold text-white">My Feed</h2>
+            <div id="feed-impact-summary" class="text-xs text-gray-300 mt-1">-</div>
+          </div>
+
+          <div class="overflow-x-auto max-h-[420px] overflow-y-auto">
+            <table class="dense-table">
+              <thead>
+                <tr>
+                  <th class="text-left pl-2">Time</th>
+                  <th class="text-left">Player</th>
+                  <th class="text-left">Event</th>
+                  <th class="text-right pr-2">Impact</th>
+                </tr>
+              </thead>
+              <tbody id="feed-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="panel-card">
+          <div class="panel-header">
+            <h2 class="text-[15px] font-bold text-white">Matches</h2>
+          </div>
+
+          <div class="px-2.5 py-1.5 bg-[#24272c] border-b border-[#3d424a] text-xs font-bold text-gray-200">
+            Live/Finished
+          </div>
+          <div id="matches-live-list" class="divide-y divide-[#353941] text-xs"></div>
+
+          <div class="px-2.5 py-1.5 bg-[#24272c] border-y border-[#3d424a] text-xs font-bold text-gray-200">
+            Upcoming
+          </div>
+          <div id="matches-upcoming-list" class="divide-y divide-[#353941] text-xs"></div>
+        </div>
+      </div>
+    </main>
+  </section>
+
+  <script src="app.js"></script>
+</body>
+</html>
