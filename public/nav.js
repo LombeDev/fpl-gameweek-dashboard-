@@ -73,11 +73,13 @@
 
   function closeAllDesktopMenus(exceptId = null) {
     document.querySelectorAll(".fpl-dd-menu").forEach((menu) => {
-      if (menu.id !== exceptId) menu.classList.add("hidden");
+      menu.classList.toggle("is-open", menu.id === exceptId);
     });
     document.querySelectorAll(".fpl-nav-trigger[data-dd-btn]").forEach((btn) => {
       const targetId = btn.getAttribute("data-dd-btn");
-      btn.setAttribute("aria-expanded", String(targetId === exceptId));
+      const open = targetId === exceptId;
+      btn.classList.toggle("is-open", open);
+      btn.setAttribute("aria-expanded", String(open));
     });
   }
 
@@ -88,12 +90,12 @@
     const closeIcon = document.getElementById("fpl-ham-close-svg");
     if (!panel || !btn) return;
 
-    const isOpen = !panel.classList.contains("hidden");
-    const nextOpen = typeof forceOpen === "boolean" ? forceOpen : !isOpen;
-    panel.classList.toggle("hidden", !nextOpen);
+    const currentlyOpen = panel.classList.contains("is-open");
+    const nextOpen = typeof forceOpen === "boolean" ? forceOpen : !currentlyOpen;
+    panel.classList.toggle("is-open", nextOpen);
     btn.setAttribute("aria-expanded", String(nextOpen));
-    if (openIcon) openIcon.classList.toggle("hidden", nextOpen);
-    if (closeIcon) closeIcon.classList.toggle("hidden", !nextOpen);
+    if (openIcon) openIcon.style.display = nextOpen ? "none" : "block";
+    if (closeIcon) closeIcon.style.display = nextOpen ? "block" : "none";
   }
 
   function renderNav() {
@@ -125,7 +127,7 @@
             <span>${grp.label}</span>
             <span class="fpl-caret">&#9662;</span>
           </button>
-          <div id="${ddId}" class="fpl-dd-menu hidden">
+          <div id="${ddId}" class="fpl-dd-menu">
             ${itemsHtml}
           </div>
         </div>
@@ -144,7 +146,7 @@
           <span>Theme</span>
           <span class="fpl-caret">&#9662;</span>
         </button>
-        <div id="fpl-dd-theme" class="fpl-dd-menu hidden">
+        <div id="fpl-dd-theme" class="fpl-dd-menu">
           <button type="button" data-set-theme="dark" class="fpl-dd-item${savedTheme === "dark" ? " active" : ""}">Dark Mode</button>
           <button type="button" data-set-theme="light" class="fpl-dd-item${savedTheme === "light" ? " active" : ""}">Light Mode</button>
           <button type="button" data-set-theme="system" class="fpl-dd-item${savedTheme === "system" ? " active" : ""}">System Default</button>
@@ -215,7 +217,7 @@
                 <line x1="3" y1="12" x2="21" y2="12" />
                 <line x1="3" y1="18" x2="21" y2="18" />
               </svg>
-              <svg id="fpl-ham-close-svg" class="hidden" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round">
+              <svg id="fpl-ham-close-svg" style="display:none" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round">
                 <line x1="18" y1="6" x2="6" y2="18" />
                 <line x1="6" y1="6" x2="18" y2="18" />
               </svg>
@@ -223,65 +225,67 @@
           </div>
         </div>
 
-        <nav id="fpl-mobile-panel" class="fpl-mobile-panel hidden" aria-label="Mobile menu">
+        <nav id="fpl-mobile-panel" class="fpl-mobile-panel" aria-label="Mobile menu">
           ${mobileSectionsHtml}
           ${mobileThemeSectionHtml}
         </nav>
       </header>
     `;
-
-    // Desktop dropdown toggles
-    mount.querySelectorAll("[data-dd-btn]").forEach((btn) => {
-      btn.addEventListener("click", (e) => {
-        e.stopPropagation();
-        const targetId = btn.getAttribute("data-dd-btn");
-        const menu = document.getElementById(targetId);
-        if (!menu) return;
-        const willOpen = menu.classList.contains("hidden");
-        closeAllDesktopMenus(willOpen ? targetId : null);
-      });
-    });
-
-    // Mobile hamburger toggle
-    document.getElementById("fpl-mobile-ham")?.addEventListener("click", (e) => {
-      e.stopPropagation();
-      toggleMobileDrawer();
-    });
-
-    // Mobile accordion sub-sections
-    mount.querySelectorAll("[data-msub-btn]").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        const subId = btn.getAttribute("data-msub-btn");
-        const sub = document.getElementById(subId);
-        if (!sub) return;
-        const nextOpen = sub.classList.contains("hidden");
-        sub.classList.toggle("hidden", !nextOpen);
-        btn.setAttribute("aria-expanded", String(nextOpen));
-      });
-    });
-
-    // Theme buttons
-    mount.querySelectorAll("[data-set-theme]").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        const mode = btn.getAttribute("data-set-theme");
-        applyTheme(mode);
-        renderNav();
-      });
-    });
-
-    // Close mobile menu when a link is clicked
-    document.querySelectorAll("#fpl-mobile-panel a").forEach((a) => {
-      a.addEventListener("click", () => toggleMobileDrawer(false));
-    });
   }
 
+  // Single delegated document listener handles all clicks cleanly
   document.addEventListener("click", (e) => {
+    const ddBtn = e.target.closest("[data-dd-btn]");
+    if (ddBtn) {
+      e.preventDefault();
+      e.stopPropagation();
+      const targetId = ddBtn.getAttribute("data-dd-btn");
+      const menu = document.getElementById(targetId);
+      const willOpen = menu ? !menu.classList.contains("is-open") : false;
+      closeAllDesktopMenus(willOpen ? targetId : null);
+      return;
+    }
+
+    const hamBtn = e.target.closest("#fpl-mobile-ham");
+    if (hamBtn) {
+      e.preventDefault();
+      e.stopPropagation();
+      toggleMobileDrawer();
+      return;
+    }
+
+    const mSubBtn = e.target.closest("[data-msub-btn]");
+    if (mSubBtn) {
+      e.preventDefault();
+      const subId = mSubBtn.getAttribute("data-msub-btn");
+      const sub = document.getElementById(subId);
+      if (sub) {
+        const willCollapse = !sub.classList.contains("is-collapsed");
+        sub.classList.toggle("is-collapsed", willCollapse);
+        mSubBtn.setAttribute("aria-expanded", String(!willCollapse));
+      }
+      return;
+    }
+
+    const themeBtn = e.target.closest("[data-set-theme]");
+    if (themeBtn) {
+      e.preventDefault();
+      applyTheme(themeBtn.getAttribute("data-set-theme"));
+      renderNav();
+      return;
+    }
+
     if (!e.target.closest(".fpl-nav-group")) {
       closeAllDesktopMenus(null);
     }
+
+    if (e.target.closest("#fpl-mobile-panel a")) {
+      toggleMobileDrawer(false);
+      return;
+    }
+
     const panel = document.getElementById("fpl-mobile-panel");
-    const ham = document.getElementById("fpl-mobile-ham");
-    if (panel && !panel.classList.contains("hidden") && !panel.contains(e.target) && (!ham || !ham.contains(e.target))) {
+    if (panel && panel.classList.contains("is-open") && !panel.contains(e.target)) {
       toggleMobileDrawer(false);
     }
   });
