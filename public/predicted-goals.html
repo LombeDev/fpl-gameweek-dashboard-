@@ -1,0 +1,878 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FPL Predicted Team Goals (FPL &amp; EPL)</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    :root {
+      color-scheme: dark;
+    }
+
+    html,
+    body {
+      margin: 0;
+      padding: 0;
+      background-color: #141519;
+      color: #e5e7eb;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, Helvetica, Arial, sans-serif;
+    }
+
+    @keyframes fplSpin {
+      to {
+        transform: rotate(360deg);
+      }
+    }
+
+    .fpl-spinner-wrap {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 100%;
+      min-height: 180px;
+      padding: 16px;
+    }
+
+    .fpl-spinner-green {
+      width: 30px;
+      height: 30px;
+      border: 3px solid rgba(74, 222, 128, 0.22);
+      border-top-color: #22c55e;
+      border-radius: 50%;
+      animation: fplSpin 0.75s linear infinite;
+    }
+
+    .pg-header {
+      background-color: #181a20;
+      border-bottom: 1px solid #323642;
+    }
+
+    .pg-back-btn,
+    .pg-menu-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 6px;
+      border-radius: 4px;
+      background-color: #262932;
+      color: #f3f4f6;
+      border: 1px solid #3f4452;
+      text-decoration: none;
+      cursor: pointer;
+      transition: background-color 0.15s ease;
+    }
+
+    .pg-back-btn:hover,
+    .pg-menu-btn:hover {
+      background-color: #323642;
+    }
+
+    .mobile-nav-link.active {
+      background-color: #155785;
+      color: #ffffff;
+    }
+
+    .legend-pill {
+      display: inline-block;
+      font-size: 12px;
+      font-weight: 800;
+      padding: 3px 8px;
+      border-radius: 2px;
+      line-height: 1.2;
+    }
+
+    .lg-best {
+      background-color: #eab308;
+      color: #111827;
+    }
+
+    .lg-good {
+      background-color: #15803d;
+      color: #ffffff;
+    }
+
+    .lg-blank {
+      background-color: #0284c7;
+      color: #ffffff;
+    }
+
+    .lg-double {
+      background-color: #7e22ce;
+      color: #ffffff;
+    }
+
+    .pg-table-wrap {
+      width: 100%;
+      overflow-x: auto;
+      border: 1px solid #2e3340;
+      border-radius: 4px;
+    }
+
+    .pg-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 11px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .pg-table thead th.group-past {
+      background-color: #1a1d24;
+      color: #e5e7eb;
+      font-size: 12px;
+      font-weight: 700;
+      padding: 6px 8px;
+      border-bottom: 1px solid #383e4d;
+      border-right: 2px solid #9ca3af;
+      text-align: center;
+    }
+
+    .pg-table thead th.group-future {
+      background-color: #1a1d24;
+      color: #e5e7eb;
+      font-size: 12px;
+      font-weight: 700;
+      padding: 6px 8px;
+      border-bottom: 1px solid #383e4d;
+      text-align: left;
+    }
+
+    .pg-table thead th.gw-col {
+      background-color: #181b21;
+      color: #d1d5db;
+      font-weight: 700;
+      padding: 5px 4px;
+      min-width: 40px;
+      text-align: center;
+      border-right: 1px solid #262a34;
+      border-bottom: 1px solid #383e4d;
+    }
+
+    .pg-table thead th.team-col {
+      background-color: #181b21;
+      color: #f3f4f6;
+      font-weight: 800;
+      font-size: 12px;
+      padding: 6px 8px;
+      min-width: 115px;
+      text-align: center;
+      border-right: 1px solid #383e4d;
+      border-bottom: 1px solid #383e4d;
+      position: sticky;
+      left: 0;
+      z-index: 20;
+    }
+
+    .pg-table thead th.gw-col.past-end {
+      border-right: 2px solid #9ca3af;
+    }
+
+    .pg-team-cell {
+      font-weight: 800;
+      font-size: 11.5px;
+      text-align: center;
+      padding: 4px 6px;
+      border-right: 1px solid #383e4d;
+      border-bottom: 1px solid #252932;
+      position: sticky;
+      left: 0;
+      z-index: 10;
+      white-space: nowrap;
+    }
+
+    .pg-team-cell a {
+      color: inherit;
+      text-decoration: none;
+    }
+
+    .pg-team-cell a:hover {
+      text-decoration: underline;
+    }
+
+    .pg-cell {
+      padding: 2px 3px;
+      text-align: center;
+      border-right: 1px solid #232730;
+      border-bottom: 1px solid #232730;
+      line-height: 1.15;
+      min-width: 40px;
+    }
+
+    .pg-cell.past-end {
+      border-right: 2px solid #9ca3af;
+    }
+
+    .pg-opp-txt {
+      display: block;
+      font-size: 9.5px;
+      font-weight: 600;
+      opacity: 0.9;
+    }
+
+    .pg-val-txt {
+      display: block;
+      font-size: 11px;
+      font-weight: 800;
+      margin-top: 1px;
+    }
+
+    .cell-best {
+      background-color: #eab308;
+      color: #111827;
+    }
+
+    .cell-good {
+      background-color: #15803d;
+      color: #ffffff;
+    }
+
+    .cell-blank {
+      background-color: #0369a1;
+      color: #ffffff;
+    }
+
+    .cell-double {
+      background-color: #7e22ce;
+      color: #ffffff;
+    }
+
+    .cell-neutral {
+      background-color: #1b1e25;
+      color: #e5e7eb;
+    }
+
+    .cell-past {
+      background-color: #16181e;
+      color: #d1d5db;
+    }
+
+    .cell-past-hi {
+      background-color: #14532d;
+      color: #dcfce7;
+    }
+
+    /* Automatic System Light Mode */
+    @media (prefers-color-scheme: light) {
+      :root,
+      html,
+      body {
+        color-scheme: light;
+        background-color: #f3f5f8;
+        color: #111827;
+      }
+
+      .pg-header {
+        background-color: #ffffff;
+        border-bottom-color: #d1d5db;
+        color: #111827;
+      }
+
+      .pg-back-btn,
+      .pg-menu-btn {
+        background-color: #eef1f5;
+        color: #111827;
+        border-color: #d1d5db;
+      }
+
+      .pg-back-btn:hover,
+      .pg-menu-btn:hover {
+        background-color: #e5e7eb;
+      }
+
+      #mobile-drawer-menu {
+        background-color: #ffffff;
+        border-color: #d1d5db;
+      }
+
+      .mobile-nav-link {
+        color: #111827;
+      }
+
+      .mobile-nav-link:hover {
+        background-color: #f1f5f9;
+      }
+
+      .mobile-nav-link.active {
+        background-color: #dbeafe;
+        color: #0f172a;
+      }
+
+      .pg-table-wrap {
+        border-color: #cbd5e1;
+      }
+
+      .pg-table thead th.group-past,
+      .pg-table thead th.group-future,
+      .pg-table thead th.gw-col,
+      .pg-table thead th.team-col {
+        background-color: #eef1f5;
+        color: #111827;
+        border-color: #cbd5e1;
+      }
+
+      .pg-cell {
+        border-color: #e2e8f0;
+      }
+
+      .cell-neutral {
+        background-color: #ffffff;
+        color: #111827;
+      }
+
+      .cell-past {
+        background-color: #f8fafc;
+        color: #1f2937;
+      }
+    }
+  </style>
+</head>
+<body>
+  <header class="pg-header px-4 py-3 flex items-center justify-between gap-3">
+    <div class="flex items-center gap-3 min-w-0">
+      <a
+        href="index.html"
+        aria-label="Back to Dashboard"
+        title="Back to Dashboard"
+        class="pg-back-btn shrink-0"
+      >
+        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M19 12H5" />
+          <path d="M12 19l-7-7 7-7" />
+        </svg>
+      </a>
+
+      <div class="min-w-0">
+        <div class="flex flex-wrap items-center gap-2">
+          <h1 class="text-lg sm:text-xl font-extrabold tracking-tight truncate">FPL Predicted Team Goals</h1>
+          <a
+            href="https://fantasy.premierleague.com/fixtures"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="text-[11px] font-semibold px-2 py-0.5 rounded bg-[#27348b] text-white hover:opacity-90"
+          >
+            FPL Fixtures &#8599;
+          </a>
+          <a
+            href="https://www.premierleague.com/en/tables/premier-league/2026-27"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="text-[11px] font-semibold px-2 py-0.5 rounded bg-[#37003c] text-white hover:opacity-90"
+          >
+            EPL Standings &#8599;
+          </a>
+        </div>
+        <div id="pg-sync-status" class="text-[11px] opacity-75 mt-0.5">
+          Loading FPL fixtures and Premier League goal metrics...
+        </div>
+      </div>
+    </div>
+
+    <!-- Top Mobile Hamburger Menu -->
+    <div class="relative flex items-center md:hidden shrink-0">
+      <button
+        id="mobile-hamburger-btn"
+        type="button"
+        aria-label="Open navigation menu"
+        aria-expanded="false"
+        aria-controls="mobile-drawer-menu"
+        onclick="toggleMobileMenu()"
+        class="pg-menu-btn"
+      >
+        <svg id="hamburger-icon-open" class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <line x1="3" y1="6" x2="21" y2="6" />
+          <line x1="3" y1="12" x2="21" y2="12" />
+          <line x1="3" y1="18" x2="21" y2="18" />
+        </svg>
+        <svg id="hamburger-icon-close" class="hidden w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <line x1="18" y1="6" x2="6" y2="18" />
+          <line x1="6" y1="6" x2="18" y2="18" />
+        </svg>
+      </button>
+
+      <nav
+        id="mobile-drawer-menu"
+        aria-label="Mobile navigation"
+        class="hidden absolute right-0 top-full mt-2 w-48 rounded-md bg-[#181a1d] border border-[#3d424a] shadow-xl py-1.5 z-50"
+      >
+        <a href="index.html" data-page="home" class="mobile-nav-link flex items-center gap-2.5 px-3.5 py-2 text-xs font-semibold text-gray-200 hover:bg-[#2b2e33]">
+          <span>Home</span>
+        </a>
+        <a href="fdr.html" data-page="fdr" class="mobile-nav-link flex items-center gap-2.5 px-3.5 py-2 text-xs font-semibold text-gray-200 hover:bg-[#2b2e33]">
+          <span>FDR Matrix</span>
+        </a>
+        <a href="prices.html" data-page="prices" class="mobile-nav-link flex items-center gap-2.5 px-3.5 py-2 text-xs font-semibold text-gray-200 hover:bg-[#2b2e33]">
+          <span>Price Changes</span>
+        </a>
+        <a href="player-compare.html" data-page="compare" class="mobile-nav-link flex items-center gap-2.5 px-3.5 py-2 text-xs font-semibold text-gray-200 hover:bg-[#2b2e33]">
+          <span>Player Compare</span>
+        </a>
+        <a href="penalty-takers.html" data-page="penalties" class="mobile-nav-link flex items-center gap-2.5 px-3.5 py-2 text-xs font-semibold text-gray-200 hover:bg-[#2b2e33]">
+          <span>Penalty Takers</span>
+        </a>
+        <a href="predicted-goals.html" data-page="goals" class="mobile-nav-link flex items-center gap-2.5 px-3.5 py-2 text-xs font-semibold text-gray-200 hover:bg-[#2b2e33]">
+          <span>Predicted Goals</span>
+        </a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="p-3 sm:p-4 space-y-3">
+    <section class="text-xs leading-relaxed opacity-90 space-y-2">
+      <p>
+        English Premier League predicted team goals, divided into Fantasy Premier League (FPL) gameweeks. Numbers are based on each club&apos;s attacking <strong>Scoriness</strong> and opponent defensive <strong>Porosity</strong> metrics, useful for identifying <strong>TRIPLE CAPTAIN</strong>, <strong>Double Gameweek (DGW)</strong>, and <strong>Blank Gameweek (BGW)</strong> opportunities.
+      </p>
+
+      <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
+        <div class="flex flex-wrap items-center gap-1.5">
+          <span class="legend-pill lg-best">Best Gameweek</span>
+          <span class="legend-pill lg-good">Good Gameweek</span>
+          <span class="legend-pill lg-blank">Blank Gameweek</span>
+          <span class="legend-pill lg-double">Double Gameweek</span>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2">
+          <input
+            id="pg-search-input"
+            type="text"
+            placeholder="Filter team..."
+            oninput="renderPredictedGoalsTable()"
+            class="bg-[#181a20] border border-[#3f4452] rounded px-2.5 py-1 text-xs text-gray-100 w-36 focus:outline-none focus:border-blue-500"
+          />
+          <select
+            id="pg-sort-select"
+            onchange="renderPredictedGoalsTable()"
+            class="bg-[#181a20] border border-[#3f4452] rounded px-2.5 py-1 text-xs text-gray-100 focus:outline-none focus:border-blue-500"
+          >
+            <option value="alpha" selected>Sort: A–Z Club</option>
+            <option value="next3">Sort: Next 3 GWs Goals</option>
+            <option value="next6">Sort: Next 6 GWs Goals</option>
+          </select>
+        </div>
+      </div>
+    </section>
+
+    <div id="predicted-goals-container">
+      <div class="fpl-spinner-wrap" role="status" aria-label="In progress">
+        <div class="fpl-spinner-green"></div>
+      </div>
+    </div>
+  </main>
+
+  <script>
+    const API_BASE = "/api";
+    const DIRECT_FPL_BASE = "https://fantasy.premierleague.com/api";
+
+    const TEAM_PILL_STYLE = {
+      ARS: "background:#dc2626;color:#ffffff;",
+      AVL: "background:#670e36;color:#95bfe5;",
+      BOU: "background:#7f1d1d;color:#ffffff;",
+      BRE: "background:#ffffff;color:#111827;",
+      BHA: "background:#1d4ed8;color:#ffffff;",
+      CHE: "background:#1e40af;color:#ffffff;",
+      COV: "background:#7dd3fc;color:#0f172a;",
+      CRY: "background:#dc2626;color:#ffffff;",
+      EVE: "background:#1d4ed8;color:#ffffff;",
+      FUL: "background:#ffffff;color:#111827;",
+      HUL: "background:#f59e0b;color:#111827;",
+      IPS: "background:#1e3a8a;color:#ffffff;",
+      LEE: "background:#ffffff;color:#1d4ed8;",
+      LIV: "background:#b91c1c;color:#ffffff;",
+      MCI: "background:#38bdf8;color:#0f172a;",
+      MUN: "background:#dc2626;color:#ffffff;",
+      NEW: "background:#1f2937;color:#ffffff;",
+      NFO: "background:#991b1b;color:#ffffff;",
+      SUN: "background:#dc2626;color:#ffffff;",
+      TOT: "background:#ffffff;color:#1e293b;",
+      WHU: "background:#7f1d1d;color:#38bdf8;",
+      WOL: "background:#eab308;color:#111827;"
+    };
+
+    const pgState = {
+      teams: [],
+      fixtures: [],
+      events: [],
+      anchorGw: 13
+    };
+
+    function escapeHtml(str) {
+      return String(str || "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    async function fetchFplJson(path) {
+      const clean = path.startsWith("/") ? path : `/${path}`;
+      try {
+        const res = await fetch(`${API_BASE}${clean}`, { headers: { Accept: "application/json" } });
+        if (res.ok) return res.json();
+      } catch (_) {}
+
+      const directRes = await fetch(`${DIRECT_FPL_BASE}${clean}`, { headers: { Accept: "application/json" } });
+      if (!directRes.ok) throw new Error(`FPL API ${directRes.status} on ${clean}`);
+      return directRes.json();
+    }
+
+    function toggleMobileMenu(forceOpen = null) {
+      const menu = document.getElementById("mobile-drawer-menu");
+      const btn = document.getElementById("mobile-hamburger-btn");
+      const openIcon = document.getElementById("hamburger-icon-open");
+      const closeIcon = document.getElementById("hamburger-icon-close");
+      if (!menu || !btn) return;
+
+      const isOpen = !menu.classList.contains("hidden");
+      const nextOpen = typeof forceOpen === "boolean" ? forceOpen : !isOpen;
+      menu.classList.toggle("hidden", !nextOpen);
+      btn.setAttribute("aria-expanded", String(nextOpen));
+      if (openIcon) openIcon.classList.toggle("hidden", nextOpen);
+      if (closeIcon) closeIcon.classList.toggle("hidden", !nextOpen);
+    }
+
+    function highlightCurrentPageNav() {
+      const currentFile = (window.location.pathname.split("/").pop() || "predicted-goals.html").toLowerCase();
+      document.querySelectorAll(".mobile-nav-link").forEach((link) => {
+        const hrefFile = (link.getAttribute("href") || "").toLowerCase();
+        const isActive = hrefFile === currentFile;
+        link.classList.toggle("active", isActive);
+        if (isActive) link.setAttribute("aria-current", "page");
+        else link.removeAttribute("aria-current");
+      });
+    }
+
+    document.addEventListener("click", (e) => {
+      const menu = document.getElementById("mobile-drawer-menu");
+      const btn = document.getElementById("mobile-hamburger-btn");
+      if (menu && !menu.classList.contains("hidden") && !menu.contains(e.target) && (!btn || !btn.contains(e.target))) {
+        toggleMobileMenu(false);
+      }
+    });
+
+    /* -----------------------------------------------------------------------
+       SCORINESS & POROSITY MODEL FROM LIVE FPL FIXTURES
+       ----------------------------------------------------------------------- */
+    function computeTeamGoalMetrics() {
+      const teams = pgState.teams;
+      const fixtures = pgState.fixtures;
+
+      const stats = new Map();
+      teams.forEach((t) => {
+        stats.set(t.id, {
+          scoredHome: 0,
+          playedHome: 0,
+          scoredAway: 0,
+          playedAway: 0,
+          concededHome: 0,
+          defHome: 0,
+          concededAway: 0,
+          defAway: 0,
+          strengthAttackHome: Number(t.strength_attack_home || 1100),
+          strengthAttackAway: Number(t.strength_attack_away || 1100),
+          strengthDefenceHome: Number(t.strength_defence_home || 1100),
+          strengthDefenceAway: Number(t.strength_defence_away || 1100)
+        });
+      });
+
+      fixtures.forEach((fx) => {
+        if (!fx.finished) return;
+        const hId = fx.team_h;
+        const aId = fx.team_a;
+        const gh = Number(fx.team_h_score ?? 0);
+        const ga = Number(fx.team_a_score ?? 0);
+
+        const hs = stats.get(hId);
+        const as = stats.get(aId);
+        if (hs) {
+          hs.scoredHome += gh;
+          hs.playedHome += 1;
+          hs.concededHome += ga;
+          hs.defHome += 1;
+        }
+        if (as) {
+          as.scoredAway += ga;
+          as.playedAway += 1;
+          as.concededAway += gh;
+          as.defAway += 1;
+        }
+      });
+
+      const leagueAvgGoals = 1.42;
+
+      return {
+        getScoriness: (teamId, isHome) => {
+          const s = stats.get(teamId);
+          if (!s) return leagueAvgGoals;
+          const played = isHome ? s.playedHome : s.playedAway;
+          const scored = isHome ? s.scoredHome : s.scoredAway;
+          const str = isHome ? s.strengthAttackHome : s.strengthAttackAway;
+          const strengthRatio = str / 1120;
+          if (played > 0) {
+            const actualRate = scored / played;
+            return actualRate * 0.65 + leagueAvgGoals * strengthRatio * 0.35;
+          }
+          return leagueAvgGoals * strengthRatio;
+        },
+        getPorosity: (oppId, oppIsHome) => {
+          const s = stats.get(oppId);
+          if (!s) return leagueAvgGoals;
+          const played = oppIsHome ? s.defHome : s.defAway;
+          const conceded = oppIsHome ? s.concededHome : s.concededAway;
+          const defStr = oppIsHome ? s.strengthDefenceHome : s.strengthDefenceAway;
+          const defRatio = 1120 / Math.max(850, defStr);
+          if (played > 0) {
+            const actualConceded = conceded / played;
+            return actualConceded * 0.65 + leagueAvgGoals * defRatio * 0.35;
+          }
+          return leagueAvgGoals * defRatio;
+        }
+      };
+    }
+
+    function predictFixtureGoals(teamId, oppId, isHome, metrics) {
+      const scoriness = metrics.getScoriness(teamId, isHome);
+      const porosity = metrics.getPorosity(oppId, !isHome);
+      const homeAdv = isHome ? 1.07 : 0.94;
+      const raw = ((scoriness * porosity) / 1.42) * homeAdv;
+      return Number(Math.max(0.4, Math.min(3.4, raw)).toFixed(1));
+    }
+
+    function renderPredictedGoalsTable() {
+      const container = document.getElementById("predicted-goals-container");
+      if (!container) return;
+
+      const q = (document.getElementById("pg-search-input")?.value || "").trim().toLowerCase();
+      const sortMode = document.getElementById("pg-sort-select")?.value || "alpha";
+
+      const teamsById = new Map(pgState.teams.map((t) => [t.id, t]));
+      const metrics = computeTeamGoalMetrics();
+
+      const startGw = Math.max(7, pgState.anchorGw - 6);
+      const endGw = Math.min(38, pgState.anchorGw + 25);
+      const pastGws = [];
+      const futureGws = [];
+
+      for (let gw = startGw; gw <= endGw; gw++) {
+        if (gw < pgState.anchorGw) pastGws.push(gw);
+        else futureGws.push(gw);
+      }
+
+      const teamRows = pgState.teams.map((team) => {
+        const shortCode = (team.short_name || "").toUpperCase();
+        const byGw = new Map();
+
+        pgState.fixtures.forEach((fx) => {
+          if (!fx.event) return;
+          if (fx.team_h !== team.id && fx.team_a !== team.id) return;
+          const list = byGw.get(fx.event) || [];
+          list.push(fx);
+          byGw.set(fx.event, list);
+        });
+
+        const pastCells = pastGws.map((gw) => {
+          const list = byGw.get(gw) || [];
+          if (!list.length) {
+            return { gw, oppText: "-", valText: "-", isPast: true, goalsNum: 0 };
+          }
+          const fx = list[0];
+          const isHome = fx.team_h === team.id;
+          const opp = teamsById.get(isHome ? fx.team_a : fx.team_h);
+          const oppCode = isHome
+            ? (opp?.short_name || "OPP").toUpperCase()
+            : (opp?.short_name || "opp").toLowerCase();
+          const suffix = isHome ? " (H)" : " (a)";
+          const goals = fx.finished
+            ? Number(isHome ? fx.team_h_score : fx.team_a_score)
+            : predictFixtureGoals(team.id, opp?.id, isHome, metrics);
+
+          return {
+            gw,
+            oppText: `${oppCode}${suffix}`,
+            valText: fx.finished ? String(goals) : Number(goals).toFixed(1),
+            isPast: true,
+            goalsNum: Number(goals || 0)
+          };
+        });
+
+        const futureCells = futureGws.map((gw) => {
+          const list = byGw.get(gw) || [];
+          if (!list.length) {
+            return {
+              gw,
+              oppText: "BGW",
+              valText: "0.0",
+              isBlank: true,
+              isDouble: false,
+              goalsNum: 0
+            };
+          }
+
+          const isDouble = list.length > 1;
+          let totalGoals = 0;
+          const oppLabels = list.map((fx) => {
+            const isHome = fx.team_h === team.id;
+            const opp = teamsById.get(isHome ? fx.team_a : fx.team_h);
+            const g = predictFixtureGoals(team.id, opp?.id, isHome, metrics);
+            totalGoals += g;
+            const code = isHome
+              ? (opp?.short_name || "OPP").toUpperCase()
+              : (opp?.short_name || "opp").toLowerCase();
+            return `${code}${isHome ? "" : "(a)"}`;
+          });
+
+          const roundedTotal = Number(totalGoals.toFixed(1));
+          return {
+            gw,
+            oppText: oppLabels.join("+"),
+            valText: roundedTotal.toFixed(1),
+            isBlank: false,
+            isDouble,
+            goalsNum: roundedTotal
+          };
+        });
+
+        const next3Sum = futureCells.slice(0, 3).reduce((acc, c) => acc + c.goalsNum, 0);
+        const next6Sum = futureCells.slice(0, 6).reduce((acc, c) => acc + c.goalsNum, 0);
+
+        return {
+          teamId: team.id,
+          teamName: team.name,
+          shortCode,
+          pillStyle: TEAM_PILL_STYLE[shortCode] || "background:#262932;color:#ffffff;",
+          pastCells,
+          futureCells,
+          next3Sum,
+          next6Sum
+        };
+      });
+
+      const filtered = teamRows.filter((r) => {
+        if (!q) return true;
+        return r.teamName.toLowerCase().includes(q) || r.shortCode.toLowerCase().includes(q);
+      });
+
+      if (sortMode === "next3") {
+        filtered.sort((a, b) => b.next3Sum - a.next3Sum);
+      } else if (sortMode === "next6") {
+        filtered.sort((a, b) => b.next6Sum - a.next6Sum);
+      } else {
+        filtered.sort((a, b) => a.teamName.localeCompare(b.teamName));
+      }
+
+      if (!filtered.length) {
+        container.innerHTML = `<div class="p-6 text-center text-xs opacity-75">No clubs match "${escapeHtml(q)}".</div>`;
+        return;
+      }
+
+      const pastHeadersHtml = pastGws
+        .map((gw, i) => {
+          const endCls = i === pastGws.length - 1 ? " past-end" : "";
+          return `<th class="gw-col${endCls}">${gw}</th>`;
+        })
+        .join("");
+
+      const futureHeadersHtml = futureGws
+        .map((gw) => `<th class="gw-col">${gw}</th>`)
+        .join("");
+
+      const bodyHtml = filtered
+        .map((row) => {
+          const pastHtml = row.pastCells
+            .map((c, i) => {
+              const endCls = i === row.pastCells.length - 1 ? " past-end" : "";
+              const hiCls = c.goalsNum >= 2 ? " cell-past-hi" : " cell-past";
+              return `
+                <td class="pg-cell${hiCls}${endCls}" title="${escapeHtml(`${row.teamName} · GW${c.gw} vs ${c.oppText}: ${c.valText}`)}">
+                  <span class="pg-opp-txt">${escapeHtml(c.oppText)}</span>
+                  <span class="pg-val-txt">${escapeHtml(c.valText)}</span>
+                </td>
+              `;
+            })
+            .join("");
+
+          const futureHtml = row.futureCells
+            .map((c) => {
+              let toneCls = "cell-neutral";
+              if (c.isBlank) toneCls = "cell-blank";
+              else if (c.isDouble) toneCls = "cell-double";
+              else if (c.goalsNum >= 2.2) toneCls = "cell-best";
+              else if (c.goalsNum >= 1.7) toneCls = "cell-good";
+
+              return `
+                <td class="pg-cell ${toneCls}" title="${escapeHtml(`${row.teamName} · GW${c.gw} vs ${c.oppText}: ${c.valText} xG`)}">
+                  <span class="pg-opp-txt">${escapeHtml(c.oppText)}</span>
+                  <span class="pg-val-txt">${escapeHtml(c.valText)}</span>
+                </td>
+              `;
+            })
+            .join("");
+
+          return `
+            <tr>
+              <td class="pg-team-cell" style="${row.pillStyle}">
+                <a href="https://www.premierleague.com/clubs" target="_blank" rel="noopener noreferrer">
+                  ${escapeHtml(row.teamName)}
+                </a>
+              </td>
+              ${pastHtml}
+              ${futureHtml}
+            </tr>
+          `;
+        })
+        .join("");
+
+      container.innerHTML = `
+        <div class="pg-table-wrap">
+          <table class="pg-table">
+            <thead>
+              <tr>
+                <th class="team-col" rowspan="2">Team</th>
+                <th class="group-past" colspan="${pastGws.length}">Past Gameweeks. Actual Goals Scored &larr;</th>
+                <th class="group-future" colspan="${futureGws.length}">&rarr; Future Predicted Goals</th>
+              </tr>
+              <tr>
+                ${pastHeadersHtml}
+                ${futureHeadersHtml}
+              </tr>
+            </thead>
+            <tbody>
+              ${bodyHtml}
+            </tbody>
+          </table>
+        </div>
+      `;
+    }
+
+    document.addEventListener("DOMContentLoaded", async () => {
+      highlightCurrentPageNav();
+
+      try {
+        const [boot, fixtures] = await Promise.all([
+          fetchFplJson("/bootstrap-static/"),
+          fetchFplJson("/fixtures/")
+        ]);
+
+        pgState.teams = boot.teams || [];
+        pgState.fixtures = Array.isArray(fixtures) ? fixtures : [];
+        pgState.events = boot.events || [];
+
+        const nextEv = pgState.events.find((e) => e.is_next);
+        const currEv = pgState.events.find((e) => e.is_current);
+        pgState.anchorGw = nextEv?.id || currEv?.id || 13;
+
+        const statusEl = document.getElementById("pg-sync-status");
+        if (statusEl) {
+          statusEl.textContent = `Synced ${pgState.teams.length} EPL clubs & ${pgState.fixtures.length} fixtures · Anchor GW${pgState.anchorGw}`;
+        }
+
+        renderPredictedGoalsTable();
+      } catch (err) {
+        console.error(err);
+        const container = document.getElementById("predicted-goals-container");
+        if (container) {
+          container.innerHTML = `<div class="p-6 text-center text-xs text-red-400">${escapeHtml(err.message)}</div>`;
+        }
+      }
+    });
+  </script>
+</body>
+</html>
