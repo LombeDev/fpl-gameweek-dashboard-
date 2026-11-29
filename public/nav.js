@@ -6,7 +6,7 @@
   const GROUPS = [
     {
       id: "form",
-      label: "FPL Form",
+      
       items: [
         { label: "Your Team / Gameweek", href: "index.html", page: "team" },
         { label: "Player Compare", href: "player-compare.html", page: "compare" }
@@ -118,7 +118,7 @@
       desktopTimer.classList.toggle("is-urgent", urgent);
     }
     if (wrap) {
-      wrap.title = `GW${nextDeadline.gw} Deadline: ${nextDeadline.localStr}`;
+      wrap.title = `GW${nextDeadline.gw} : ${nextDeadline.localStr}`;
     }
     if (mobileTimer) {
       mobileTimer.textContent = `GW${nextDeadline.gw}: ${text}`;
