@@ -299,8 +299,8 @@
     mount.innerHTML = `
       <header class="fpl-nav-root">
         <div class="fpl-nav-bar">
-          <a href="index.html" class="fpl-brand-box" aria-label="FPL Form Home">
-            ${CRYSTAL_BALL_SVG}
+          <a href="index.html" class="fpl-brand-box" aria-label="">
+            
           </a>
 
           <nav class="fpl-desktop-items" aria-label="Main navigation">
