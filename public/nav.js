@@ -1,15 +1,12 @@
 (function () {
   const NAV_ITEMS = [
-    { label: "Pick Team", href: "index.html", page: "pick" },
-    { label: "Points", href: "index.html#points", page: "points" },
-    { label: "Transfers", href: "player-compare.html", page: "transfers" },
-    { label: "Leagues", href: "index.html#leagues", page: "leagues" },
-    { label: "Help", href: "index.html#help", page: "help" },
-    { label: "The Scout", href: "predicted-goals.html", page: "scout" },
-    { label: "Price Changes", href: "prices.html", page: "prices" },
-    { label: "Status", href: "penalty-takers.html", page: "status" },
-    { label: "Fixtures", href: "fdr.html", page: "fixtures" },
-    { label: "Injuries", href: "penalty-takers.html?filter=flagged", page: "injuries" }
+    { label: "Your team", href: "index.html", page: "Team" },
+    { label: "Player compare", href: "player-compare.html", page: "compare" },
+    { label: "Predicted goals", href: "predicted-goals.html", page: "goal" },
+    { label: "Price Changes predictor", href: "prices.html", page: "prices" },
+    { label: "Penalty takers", href: "penalty-takers.html", page: "penalties" },
+    { label: "Season ticker", href: "fdr.html", page: "fdr" },
+    
   ];
 
   function resolveActivePage() {
