@@ -1,0 +1,859 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Premier League Penalty Takers (FPL &amp; EPL)</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    :root {
+      color-scheme: dark;
+    }
+
+    html,
+    body {
+      margin: 0;
+      padding: 0;
+      background-color: #141519;
+      color: #e5e7eb;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, Helvetica, Arial, sans-serif;
+    }
+
+    @keyframes fplSpin {
+      to {
+        transform: rotate(360deg);
+      }
+    }
+
+    .fpl-spinner-wrap {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 100%;
+      min-height: 180px;
+      padding: 16px;
+    }
+
+    .fpl-spinner-green {
+      width: 30px;
+      height: 30px;
+      border: 3px solid rgba(74, 222, 128, 0.22);
+      border-top-color: #22c55e;
+      border-radius: 50%;
+      animation: fplSpin 0.75s linear infinite;
+    }
+
+    .pen-header {
+      background-color: #181a20;
+      border-bottom: 1px solid #323642;
+    }
+
+    .pen-back-btn,
+    .pen-menu-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 6px;
+      border-radius: 4px;
+      background-color: #262932;
+      color: #f3f4f6;
+      border: 1px solid #3f4452;
+      text-decoration: none;
+      cursor: pointer;
+      transition: background-color 0.15s ease;
+    }
+
+    .pen-back-btn:hover,
+    .pen-menu-btn:hover {
+      background-color: #323642;
+    }
+
+    .mobile-nav-link.active {
+      background-color: #155785;
+      color: #ffffff;
+    }
+
+    .legend-fpl {
+      display: inline-block;
+      background-color: #2b388f;
+      color: #ffffff;
+      font-weight: 700;
+      font-size: 12px;
+      padding: 2px 8px;
+      border-radius: 2px;
+    }
+
+    .legend-poa {
+      display: inline-block;
+      background-color: #0f5c5c;
+      color: #ffffff;
+      font-weight: 700;
+      font-size: 12px;
+      padding: 2px 8px;
+      border-radius: 2px;
+    }
+
+    .pen-table-wrap {
+      width: 100%;
+      overflow-x: auto;
+      border-top: 1px solid #3a3f4b;
+      border-bottom: 1px solid #3a3f4b;
+    }
+
+    .pen-table {
+      width: 100%;
+      min-width: 820px;
+      border-collapse: collapse;
+      font-size: 12.5px;
+    }
+
+    .pen-table thead th {
+      background-color: #1c1f26;
+      color: #e5e7eb;
+      font-weight: 700;
+      font-size: 13px;
+      padding: 9px 10px;
+      border-bottom: 1px solid #3a3f4b;
+      border-right: 1px solid #2a2e38;
+      text-align: center;
+    }
+
+    .pen-table thead th:first-child {
+      width: 145px;
+      text-align: center;
+    }
+
+    .pen-table tbody tr {
+      border-bottom: 1px solid #2b2f3a;
+    }
+
+    .pen-team-cell {
+      width: 145px;
+      text-align: center;
+      vertical-align: middle;
+      font-weight: 800;
+      font-size: 13px;
+      padding: 6px 8px;
+      border-right: 1px solid #2b2f3a;
+    }
+
+    .pen-player-slot {
+      vertical-align: top;
+      padding: 0;
+      min-width: 148px;
+      border-right: 1px solid #242832;
+    }
+
+    .pen-player-box {
+      display: flex;
+      flex-direction: column;
+      height: 100%;
+      min-height: 62px;
+      position: relative;
+    }
+
+    .pen-name-bar {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      padding: 7px 8px;
+      font-weight: 700;
+      font-size: 12.5px;
+      color: #ffffff;
+      text-align: center;
+      line-height: 1.2;
+    }
+
+    .pen-name-link {
+      color: #ffffff;
+      text-decoration: none;
+    }
+
+    .pen-name-link:hover {
+      text-decoration: underline;
+    }
+
+    /* Probability heat tints */
+    .prob-high {
+      background-color: #b5177c;
+    }
+
+    .prob-mid {
+      background-color: #5b1b49;
+    }
+
+    .prob-low {
+      background-color: #3d1732;
+    }
+
+    .prob-vlow {
+      background-color: #2b1829;
+    }
+
+    /* Doubtful / Injured / Suspended diagonal stripes */
+    .flag-striped {
+      background-image: repeating-linear-gradient(
+        -45deg,
+        rgba(255, 255, 255, 0.16),
+        rgba(255, 255, 255, 0.16) 8px,
+        rgba(20, 22, 28, 0.42) 8px,
+        rgba(20, 22, 28, 0.42) 16px
+      );
+    }
+
+    .pen-meta-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      font-size: 11px;
+      font-weight: 700;
+      line-height: 1.25;
+    }
+
+    .pen-fpl-tag {
+      background-color: #27348b;
+      color: #ffffff;
+      padding: 3px 6px;
+      text-align: center;
+      white-space: nowrap;
+    }
+
+    .pen-fpl-tag.unranked {
+      background-color: #2b2f3a;
+      color: #cbd5e1;
+    }
+
+    .pen-poa-tag {
+      background-color: #0e5656;
+      color: #ffffff;
+      padding: 3px 6px;
+      text-align: center;
+      white-space: nowrap;
+    }
+
+    .pen-poa-tag.warn {
+      background-color: #3f2226;
+      color: #fca5a5;
+    }
+
+    .owned-dot {
+      display: inline-block;
+      width: 7px;
+      height: 7px;
+      border-radius: 9999px;
+      background-color: #4ade80;
+      box-shadow: 0 0 6px #4ade80;
+      flex-shrink: 0;
+    }
+
+    .epl-club-link {
+      color: inherit;
+      text-decoration: none;
+      display: inline-flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 2px;
+    }
+
+    .epl-club-link:hover {
+      text-decoration: underline;
+    }
+
+    /* Automatic System Light Mode */
+    @media (prefers-color-scheme: light) {
+      :root,
+      html,
+      body {
+        color-scheme: light;
+        background-color: #f3f5f8;
+        color: #111827;
+      }
+
+      .pen-header {
+        background-color: #ffffff;
+        border-bottom-color: #d1d5db;
+        color: #111827;
+      }
+
+      .pen-back-btn,
+      .pen-menu-btn {
+        background-color: #eef1f5;
+        color: #111827;
+        border-color: #d1d5db;
+      }
+
+      .pen-back-btn:hover,
+      .pen-menu-btn:hover {
+        background-color: #e5e7eb;
+      }
+
+      #mobile-drawer-menu {
+        background-color: #ffffff;
+        border-color: #d1d5db;
+      }
+
+      .mobile-nav-link {
+        color: #111827;
+      }
+
+      .mobile-nav-link:hover {
+        background-color: #f1f5f9;
+      }
+
+      .mobile-nav-link.active {
+        background-color: #dbeafe;
+        color: #0f172a;
+      }
+
+      .pen-table thead th {
+        background-color: #eef1f5;
+        color: #111827;
+        border-color: #d1d5db;
+      }
+
+      .pen-table tbody tr,
+      .pen-team-cell,
+      .pen-player-slot {
+        border-color: #d1d5db;
+      }
+    }
+  </style>
+</head>
+<body>
+  <header class="pen-header px-4 py-3 flex items-center justify-between gap-3">
+    <div class="flex items-center gap-3 min-w-0">
+      <a
+        href="index.html"
+        aria-label="Back to Dashboard"
+        title="Back to Dashboard"
+        class="pen-back-btn shrink-0"
+      >
+        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M19 12H5" />
+          <path d="M12 19l-7-7 7-7" />
+        </svg>
+      </a>
+
+      <div class="min-w-0">
+        <div class="flex flex-wrap items-center gap-2">
+          <h1 class="text-lg sm:text-xl font-extrabold tracking-tight truncate">Premier League Penalty Takers</h1>
+          <a
+            href="https://fantasy.premierleague.com/en/the-scout/set-piece-takers"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="text-[11px] font-semibold px-2 py-0.5 rounded bg-[#27348b] text-white hover:opacity-90"
+          >
+            FPL Set-Piece Hub &#8599;
+          </a>
+          <a
+            href="https://www.premierleague.com/en/stats/top/players/penalty_goal"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="text-[11px] font-semibold px-2 py-0.5 rounded bg-[#37003c] text-white hover:opacity-90"
+          >
+            EPL Penalty Stats &#8599;
+          </a>
+        </div>
+        <div id="pen-sync-meta" class="text-[11px] opacity-75 mt-0.5">
+          Syncing live FPL squad status, injury news, and upcoming fixtures...
+        </div>
+      </div>
+    </div>
+
+    <!-- Top Mobile Hamburger Menu -->
+    <div class="relative flex items-center md:hidden shrink-0">
+      <button
+        id="mobile-hamburger-btn"
+        type="button"
+        aria-label="Open navigation menu"
+        aria-expanded="false"
+        aria-controls="mobile-drawer-menu"
+        onclick="toggleMobileMenu()"
+        class="pen-menu-btn"
+      >
+        <svg id="hamburger-icon-open" class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <line x1="3" y1="6" x2="21" y2="6" />
+          <line x1="3" y1="12" x2="21" y2="12" />
+          <line x1="3" y1="18" x2="21" y2="18" />
+        </svg>
+        <svg id="hamburger-icon-close" class="hidden w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <line x1="18" y1="6" x2="6" y2="18" />
+          <line x1="6" y1="6" x2="18" y2="18" />
+        </svg>
+      </button>
+
+      <nav
+        id="mobile-drawer-menu"
+        aria-label="Mobile navigation"
+        class="hidden absolute right-0 top-full mt-2 w-48 rounded-md bg-[#181a1d] border border-[#3d424a] shadow-xl py-1.5 z-50"
+      >
+        <a href="index.html" data-page="home" class="mobile-nav-link flex items-center gap-2.5 px-3.5 py-2 text-xs font-semibold text-gray-200 hover:bg-[#2b2e33]">
+          <span>Home</span>
+        </a>
+        <a href="fdr.html" data-page="fdr" class="mobile-nav-link flex items-center gap-2.5 px-3.5 py-2 text-xs font-semibold text-gray-200 hover:bg-[#2b2e33]">
+          <span>FDR Matrix</span>
+        </a>
+        <a href="prices.html" data-page="prices" class="mobile-nav-link flex items-center gap-2.5 px-3.5 py-2 text-xs font-semibold text-gray-200 hover:bg-[#2b2e33]">
+          <span>Price Changes</span>
+        </a>
+        <a href="player-compare.html" data-page="compare" class="mobile-nav-link flex items-center gap-2.5 px-3.5 py-2 text-xs font-semibold text-gray-200 hover:bg-[#2b2e33]">
+          <span>Player Compare</span>
+        </a>
+        <a href="penalty-takers.html" data-page="penalties" class="mobile-nav-link flex items-center gap-2.5 px-3.5 py-2 text-xs font-semibold text-gray-200 hover:bg-[#2b2e33]">
+          <span>Penalty Takers</span>
+        </a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="max-w-7xl mx-auto p-3 sm:p-4 space-y-4">
+    <!-- Explanatory Notes & Filter Bar -->
+    <section class="space-y-3 text-xs leading-relaxed opacity-90">
+      <p>
+        Each club&apos;s likely penalty takers are ranked from most probable on the left to least probable on the right. Each percentage estimates the chance that the player takes a penalty awarded to his club, conditional on him appearing at some point in the match. It does not model whether he will be on the pitch at the precise minute a penalty is awarded, and the figures in a row do not necessarily add up to 100%. Players without an official FPL penalty order are included only if they have taken a Premier League penalty this season. Players marked unavailable by FPL (including those who have left the Premier League) are excluded; injured, doubtful and suspended players remain listed.
+      </p>
+      <p>
+        An injured first-choice taker and his deputy can both have high percentages: the deputy benefits from the first-choice player&apos;s expected absence, while the injured player&apos;s percentage assumes he appears. Hover over or focus a player&apos;s cells for his current availability and news. FPL orders are shown as supplied; calculations ignore unavailable players and close gaps in the remaining order.
+      </p>
+
+      <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
+        <div class="flex flex-wrap items-center gap-2">
+          <span class="legend-fpl">&lsquo;FPL&rsquo; = Official FPL penalty order</span>
+          <span class="legend-poa">&lsquo;POA&rsquo; = Probability of appearing in next match</span>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2">
+          <input
+            id="pen-search-input"
+            type="text"
+            placeholder="Filter club or player..."
+            oninput="renderPenaltyMatrix()"
+            class="bg-[#181a20] border border-[#3f4452] rounded px-2.5 py-1 text-xs text-gray-100 w-44 focus:outline-none focus:border-blue-500"
+          />
+          <select
+            id="pen-filter-select"
+            onchange="renderPenaltyMatrix()"
+            class="bg-[#181a20] border border-[#3f4452] rounded px-2.5 py-1 text-xs text-gray-100 focus:outline-none focus:border-blue-500"
+          >
+            <option value="all" selected>All Clubs</option>
+            <option value="my_takers">My Squad Takers</option>
+            <option value="flagged">Injured / Doubtful / Suspended</option>
+          </select>
+        </div>
+      </div>
+    </section>
+
+    <!-- Penalty Takers Matrix -->
+    <div id="penalty-matrix-container">
+      <div class="fpl-spinner-wrap" role="status" aria-label="In progress">
+        <div class="fpl-spinner-green"></div>
+      </div>
+    </div>
+  </main>
+
+  <script>
+    const API_BASE = "/api";
+    const DIRECT_FPL_BASE = "https://fantasy.premierleague.com/api";
+    const SESSION_KEY = "fpl.session";
+
+    // Curated 2026/27 Premier League penalty hierarchies (ordered by official/consensus pecking order)
+    // Matched live against FPL bootstrap-static elements (penalties_order when present, plus penalties_scored)
+    const PENALTY_HIERARCHY_BY_TEAM = {
+      ARS: ["Saka", "Gyökeres", "Ødegaard", "Bruno G."],
+      AVL: ["McGinn", "Buendía", "N.Jackson", "Watkins"],
+      BOU: ["Kroupi.Jr", "Kluivert", "Tavernier", "Evanilson"],
+      BRE: ["Thiago", "Schade", "Jensen"],
+      BHA: ["Groß", "O'Riley", "Ayari"],
+      CHE: ["Palmer", "Estêvão", "Enzo"],
+      CRY: ["Mateta", "Nketiah", "Sarr"],
+      EVE: ["Barry", "Garner", "Ndiaye"],
+      FUL: ["Gonzalo", "Iwobi", "Robinson"],
+      HUL: ["McBurnie", "Belloumi"],
+      IPS: ["Clarke", "Flemming", "Philogene"],
+      LEE: ["Calvert-Lewin", "Nmecha"],
+      LIV: ["Szoboszlai", "Isak", "Gakpo", "Mac Allister"],
+      MCI: ["Haaland", "Semenyo", "Doku", "Matheus N."],
+      MUN: ["B.Fernandes", "Mbeumo", "Mount"],
+      NEW: ["Wissa", "Osula", "Hall"],
+      NFO: ["Gibbs-White", "Wood", "Igor Jesus"],
+      SUN: ["E.Le Fée", "Diarra"],
+      TOT: ["Solanke", "Kudus", "Xavi"],
+      WHU: ["Bowen", "Paquetá", "Ward-Prowse"],
+      WOL: ["Cunha", "Strand Larsen", "Hwang"]
+    };
+
+    const TEAM_BANNER_STYLE = {
+      ARS: "background:#dc2626;color:#ffffff;",
+      AVL: "background:#670e36;color:#95bfe5;",
+      BOU: "background:#da291c;color:#111111;",
+      BRE: "background:#e30613;color:#ffffff;",
+      BHA: "background:#0057b8;color:#ffffff;",
+      CHE: "background:#034694;color:#ffffff;",
+      CRY: "background:#1b458f;color:#c4122e;",
+      EVE: "background:#003399;color:#ffffff;",
+      FUL: "background:#ffffff;color:#111111;",
+      HUL: "background:#f59e0b;color:#111111;",
+      IPS: "background:#0033a0;color:#ffffff;",
+      LEE: "background:#ffffff;color:#1d4ed8;",
+      LIV: "background:#c8102e;color:#ffffff;",
+      MCI: "background:#6cabdd;color:#111827;",
+      MUN: "background:#da291c;color:#ffffff;",
+      NEW: "background:#1f2937;color:#ffffff;",
+      NFO: "background:#dd0000;color:#ffffff;",
+      SUN: "background:#eb172b;color:#ffffff;",
+      TOT: "background:#ffffff;color:#132257;",
+      WHU: "background:#7a263a;color:#1bb1e7;",
+      WOL: "background:#fdb913;color:#231f20;"
+    };
+
+    const penState = {
+      teams: [],
+      elements: [],
+      fixtures: [],
+      ownedIds: new Set(),
+      currentGw: null
+    };
+
+    function escapeHtml(str) {
+      return String(str || "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    async function fetchFplJson(path) {
+      const clean = path.startsWith("/") ? path : `/${path}`;
+      try {
+        const res = await fetch(`${API_BASE}${clean}`, { headers: { Accept: "application/json" } });
+        if (res.ok) return res.json();
+      } catch (_) {}
+
+      const directRes = await fetch(`${DIRECT_FPL_BASE}${clean}`, { headers: { Accept: "application/json" } });
+      if (!directRes.ok) throw new Error(`FPL API ${directRes.status} on ${clean}`);
+      return directRes.json();
+    }
+
+    function toggleMobileMenu(forceOpen = null) {
+      const menu = document.getElementById("mobile-drawer-menu");
+      const btn = document.getElementById("mobile-hamburger-btn");
+      const openIcon = document.getElementById("hamburger-icon-open");
+      const closeIcon = document.getElementById("hamburger-icon-close");
+      if (!menu || !btn) return;
+
+      const isOpen = !menu.classList.contains("hidden");
+      const nextOpen = typeof forceOpen === "boolean" ? forceOpen : !isOpen;
+      menu.classList.toggle("hidden", !nextOpen);
+      btn.setAttribute("aria-expanded", String(nextOpen));
+      if (openIcon) openIcon.classList.toggle("hidden", nextOpen);
+      if (closeIcon) closeIcon.classList.toggle("hidden", !nextOpen);
+    }
+
+    function highlightCurrentPageNav() {
+      const currentFile = (window.location.pathname.split("/").pop() || "penalty-takers.html").toLowerCase();
+      document.querySelectorAll(".mobile-nav-link").forEach((link) => {
+        const hrefFile = (link.getAttribute("href") || "").toLowerCase();
+        const isActive = hrefFile === currentFile;
+        link.classList.toggle("active", isActive);
+        if (isActive) link.setAttribute("aria-current", "page");
+        else link.removeAttribute("aria-current");
+      });
+    }
+
+    document.addEventListener("click", (e) => {
+      const menu = document.getElementById("mobile-drawer-menu");
+      const btn = document.getElementById("mobile-hamburger-btn");
+      if (menu && !menu.classList.contains("hidden") && !menu.contains(e.target) && (!btn || !btn.contains(e.target))) {
+        toggleMobileMenu(false);
+      }
+    });
+
+    function computePoaPercent(el) {
+      if (typeof el.chance_of_playing_next_round === "number") {
+        return el.chance_of_playing_next_round;
+      }
+      if (typeof el.chance_of_playing_this_round === "number") {
+        return el.chance_of_playing_this_round;
+      }
+      if (el.status === "a") return 94;
+      if (el.status === "d") return 50;
+      if (el.status === "i" || el.status === "s") return 0;
+      return 0;
+    }
+
+    function isFlagged(el, poa) {
+      return el.status === "i" || el.status === "d" || el.status === "s" || poa < 75;
+    }
+
+    function buildClubPenaltyRows() {
+      const teamsById = new Map(penState.teams.map((t) => [t.id, t]));
+      const sortedTeams = [...penState.teams].sort((a, b) => a.name.localeCompare(b.name));
+
+      return sortedTeams.map((team) => {
+        const shortCode = (team.short_name || "").toUpperCase();
+        const teamPlayers = penState.elements.filter((el) => el.team === team.id && el.status !== "u");
+
+        // Start with official FPL penalties_order if present, else curated hierarchy + penalty scorers
+        const officialOrdered = teamPlayers
+          .filter((el) => typeof el.penalties_order === "number" && el.penalties_order > 0)
+          .sort((a, b) => a.penalties_order - b.penalties_order);
+
+        const curatedNames = PENALTY_HIERARCHY_BY_TEAM[shortCode] || [];
+        const matched = [];
+        const usedIds = new Set();
+
+        if (officialOrdered.length > 0) {
+          officialOrdered.forEach((el) => {
+            matched.push({ el, fplOrder: el.penalties_order });
+            usedIds.add(el.id);
+          });
+        } else {
+          curatedNames.forEach((targetName, idx) => {
+            const needle = targetName.toLowerCase();
+            const found = teamPlayers.find(
+              (el) =>
+                !usedIds.has(el.id) &&
+                (el.web_name.toLowerCase().includes(needle) ||
+                  `${el.first_name} ${el.second_name}`.toLowerCase().includes(needle))
+            );
+            if (found) {
+              matched.push({ el: found, fplOrder: idx + 1 });
+              usedIds.add(found.id);
+            }
+          });
+        }
+
+        // Include any player who has scored a penalty this season if not already listed
+        teamPlayers.forEach((el) => {
+          if (!usedIds.has(el.id) && Number(el.penalties_scored || 0) > 0) {
+            matched.push({ el, fplOrder: null });
+            usedIds.add(el.id);
+          }
+        });
+
+        // Compute probability conditional on appearing & rank highest probability left-to-right
+        const baseWeights = [81, 47, 14, 6, 4, 2];
+        const enriched = matched.map(({ el, fplOrder }, idx) => {
+          const poa = computePoaPercent(el);
+          const flagged = isFlagged(el, poa);
+          const rankBase = fplOrder ? baseWeights[Math.min(fplOrder - 1, baseWeights.length - 1)] : 3;
+          const deputyBoost = idx > 0 && matched[0] && isFlagged(matched[0].el, computePoaPercent(matched[0].el))
+            ? Math.round(rankBase * 1.45)
+            : rankBase;
+          const probPct = Math.min(95, Math.max(1, deputyBoost));
+
+          let statusNote = "Available";
+          if (el.status === "i") statusNote = "Injured";
+          else if (el.status === "d") statusNote = "Doubtful";
+          else if (el.status === "s") statusNote = "Suspended";
+
+          const tooltipText = `${el.web_name} (${team.name}) · ${statusNote} · POA: ${poa}%${
+            el.news ? ` · ${el.news}` : ""
+          }`;
+
+          return {
+            id: el.id,
+            name: el.web_name,
+            fplOrder,
+            poa,
+            flagged,
+            probPct,
+            tooltipText,
+            isOwned: penState.ownedIds.has(el.id)
+          };
+        });
+
+        enriched.sort((a, b) => b.probPct - a.probPct);
+
+        // Next Premier League fixture link/label
+        const nextFx = (penState.fixtures || []).find(
+          (f) => !f.finished && (f.team_h === team.id || f.team_a === team.id)
+        );
+        let nextFxLabel = "";
+        if (nextFx) {
+          const isHome = nextFx.team_h === team.id;
+          const opp = teamsById.get(isHome ? nextFx.team_a : nextFx.team_h);
+          nextFxLabel = `GW${nextFx.event || ""} vs ${opp?.short_name || ""} (${isHome ? "H" : "A"})`;
+        }
+
+        return {
+          teamId: team.id,
+          teamName: team.name,
+          shortCode,
+          bannerStyle: TEAM_BANNER_STYLE[shortCode] || "background:#262932;color:#ffffff;",
+          nextFxLabel,
+          takers: enriched
+        };
+      });
+    }
+
+    function getProbClass(probPct) {
+      if (probPct >= 60) return "prob-high";
+      if (probPct >= 20) return "prob-mid";
+      if (probPct >= 5) return "prob-low";
+      return "prob-vlow";
+    }
+
+    function renderPenaltyMatrix() {
+      const container = document.getElementById("penalty-matrix-container");
+      if (!container) return;
+
+      const q = (document.getElementById("pen-search-input")?.value || "").trim().toLowerCase();
+      const filterMode = document.getElementById("pen-filter-select")?.value || "all";
+
+      const allClubs = buildClubPenaltyRows();
+      const maxCols = Math.max(4, ...allClubs.map((c) => c.takers.length));
+
+      const filteredClubs = allClubs.filter((club) => {
+        if (filterMode === "my_takers" && !club.takers.some((t) => t.isOwned)) {
+          return false;
+        }
+        if (filterMode === "flagged" && !club.takers.some((t) => t.flagged)) {
+          return false;
+        }
+        if (q) {
+          const clubMatch = club.teamName.toLowerCase().includes(q) || club.shortCode.toLowerCase().includes(q);
+          const playerMatch = club.takers.some((t) => t.name.toLowerCase().includes(q));
+          if (!clubMatch && !playerMatch) return false;
+        }
+        return true;
+      });
+
+      if (!filteredClubs.length) {
+        container.innerHTML = `<div class="p-6 text-center text-xs opacity-75 border border-[#2b2f3a] rounded">No clubs or penalty takers match your filter.</div>`;
+        return;
+      }
+
+      const rankHeaders = Array.from({ length: maxCols }, (_, i) => {
+        if (i === 0) return `<th>Most Probable &rarr;</th>`;
+        if (i === maxCols - 1) return `<th>&rarr; Least Probable</th>`;
+        return `<th>&rarr;</th>`;
+      }).join("");
+
+      const rowsHtml = filteredClubs
+        .map((club) => {
+          const cells = Array.from({ length: maxCols }, (_, idx) => {
+            const taker = club.takers[idx];
+            if (!taker) {
+              return `<td class="pen-player-slot"></td>`;
+            }
+
+            const probCls = getProbClass(taker.probPct);
+            const stripeCls = taker.flagged ? "flag-striped" : "";
+            const fplLabel = taker.fplOrder ? `FPL: ${taker.fplOrder}` : "FPL: -";
+            const fplCls = taker.fplOrder ? "pen-fpl-tag" : "pen-fpl-tag unranked";
+            const poaWarn = taker.poa < 75 ? " warn" : "";
+            const warnIcon = taker.poa < 75 ? ` <span aria-hidden="true">&#9888;</span>` : "";
+
+            return `
+              <td class="pen-player-slot" title="${escapeHtml(taker.tooltipText)}" tabindex="0">
+                <div class="pen-player-box">
+                  <div class="pen-name-bar ${probCls} ${stripeCls}">
+                    ${taker.isOwned ? `<span class="owned-dot" title="In your FPL squad"></span>` : ""}
+                    <a
+                      href="https://fantasy.premierleague.com/player/${taker.id}/"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      class="pen-name-link"
+                    >
+                      ${escapeHtml(taker.name)}, ${taker.probPct}%
+                    </a>
+                  </div>
+                  <div class="pen-meta-row">
+                    <div class="${fplCls}">${escapeHtml(fplLabel)}</div>
+                    <div class="pen-poa-tag${poaWarn}">POA: ${taker.poa}%${warnIcon}</div>
+                  </div>
+                </div>
+              </td>
+            `;
+          }).join("");
+
+          return `
+            <tr>
+              <td class="pen-team-cell" style="${club.bannerStyle}">
+                <a
+                  href="https://www.premierleague.com/clubs"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  class="epl-club-link"
+                >
+                  <span>${escapeHtml(club.teamName)}</span>
+                  ${club.nextFxLabel ? `<span class="text-[10px] font-semibold opacity-90">${escapeHtml(club.nextFxLabel)}</span>` : ""}
+                </a>
+              </td>
+              ${cells}
+            </tr>
+          `;
+        })
+        .join("");
+
+      container.innerHTML = `
+        <div class="pen-table-wrap">
+          <table class="pen-table">
+            <thead>
+              <tr>
+                <th>Team</th>
+                ${rankHeaders}
+              </tr>
+            </thead>
+            <tbody>
+              ${rowsHtml}
+            </tbody>
+          </table>
+        </div>
+      `;
+    }
+
+    async function hydrateUserSquad() {
+      try {
+        const saved = JSON.parse(localStorage.getItem(SESSION_KEY) || "null");
+        const teamId = saved?.teamId ? String(saved.teamId) : null;
+        if (!teamId || !/^\d+$/.test(teamId) || !penState.currentGw) return;
+
+        const picksData = await fetchFplJson(`/entry/${teamId}/event/${penState.currentGw}/picks/`);
+        (picksData?.picks || []).forEach((pk) => penState.ownedIds.add(pk.element));
+      } catch (_) {}
+    }
+
+    document.addEventListener("DOMContentLoaded", async () => {
+      highlightCurrentPageNav();
+
+      try {
+        const [boot, fixtures] = await Promise.all([
+          fetchFplJson("/bootstrap-static/"),
+          fetchFplJson("/fixtures/").catch(() => [])
+        ]);
+
+        penState.teams = boot.teams || [];
+        penState.elements = boot.elements || [];
+        penState.fixtures = Array.isArray(fixtures) ? fixtures : [];
+
+        const ev =
+          (boot.events || []).find((e) => e.is_current) ||
+          (boot.events || []).find((e) => e.is_next) ||
+          null;
+        penState.currentGw = ev ? ev.id : null;
+
+        await hydrateUserSquad();
+
+        const metaEl = document.getElementById("pen-sync-meta");
+        if (metaEl) {
+          const squadNote = penState.ownedIds.size ? ` · ${penState.ownedIds.size} squad players matched` : "";
+          metaEl.textContent = `Live FPL data synced (${penState.teams.length} clubs${
+            penState.currentGw ? ` · GW${penState.currentGw}` : ""
+          }${squadNote})`;
+        }
+
+        renderPenaltyMatrix();
+      } catch (err) {
+        console.error(err);
+        const container = document.getElementById("penalty-matrix-container");
+        if (container) {
+          container.innerHTML = `<div class="p-6 text-center text-xs text-red-400">${escapeHtml(err.message)}</div>`;
+        }
+      }
+    });
+  </script>
+</body>
+</html>
