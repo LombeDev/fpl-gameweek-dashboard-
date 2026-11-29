@@ -1,11 +1,12 @@
 .fpl-nav-root {
   position: sticky;
   top: 0;
-  z-index: 60;
+  z-index: 9999;
   width: 100%;
   background-color: #16181c;
   border-bottom: 1px solid #32363f;
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, Helvetica, Arial, sans-serif;
+  overflow: visible !important;
 }
 
 .fpl-nav-bar {
@@ -14,6 +15,7 @@
   height: 40px;
   max-width: 100%;
   background-color: #16181c;
+  overflow: visible !important;
 }
 
 /* Mint-green crystal ball icon box */
@@ -33,6 +35,7 @@
 .fpl-desktop-items {
   display: none;
   align-items: stretch;
+  overflow: visible !important;
 }
 
 @media (min-width: 768px) {
@@ -45,6 +48,7 @@
   position: relative;
   display: flex;
   align-items: stretch;
+  overflow: visible !important;
 }
 
 .fpl-nav-trigger {
@@ -62,11 +66,16 @@
   cursor: pointer;
   white-space: nowrap;
   text-decoration: none;
+  user-select: none;
   transition: background-color 0.15s ease, color 0.15s ease;
 }
 
+.fpl-nav-trigger > * {
+  pointer-events: none;
+}
+
 .fpl-nav-trigger:hover,
-.fpl-nav-trigger[aria-expanded="true"] {
+.fpl-nav-trigger.is-open {
   background-color: #20242c;
   color: #ffffff;
 }
@@ -80,23 +89,28 @@
   font-size: 10px;
   opacity: 0.85;
   line-height: 1;
+  transition: transform 0.15s ease;
+}
+
+.fpl-nav-trigger.is-open .fpl-caret {
+  transform: rotate(180deg);
 }
 
 .fpl-dd-menu {
   position: absolute;
-  top: 100%;
+  top: 40px;
   left: 0;
-  min-width: 210px;
+  min-width: 220px;
   background-color: #1b1e24;
-  border: 1px solid #353a46;
-  border-top: none;
-  box-shadow: 0 12px 24px rgba(0, 0, 0, 0.55);
-  z-index: 80;
+  border: 1px solid #3d424e;
+  box-shadow: 0 14px 28px rgba(0, 0, 0, 0.65);
+  z-index: 10000;
   padding: 4px 0;
+  display: none;
 }
 
-.fpl-dd-menu.hidden {
-  display: none;
+.fpl-dd-menu.is-open {
+  display: block;
 }
 
 .fpl-dd-item {
@@ -104,7 +118,7 @@
   align-items: center;
   justify-content: space-between;
   width: 100%;
-  padding: 8px 14px;
+  padding: 9px 14px;
   font-size: 12.5px;
   font-weight: 500;
   color: #e5e7eb;
@@ -161,6 +175,10 @@
   cursor: pointer;
 }
 
+.fpl-mobile-ham > * {
+  pointer-events: none;
+}
+
 .fpl-mobile-ham:hover {
   color: #5cf284;
 }
@@ -172,10 +190,11 @@
   box-shadow: 0 14px 28px rgba(0, 0, 0, 0.6);
   max-height: calc(100vh - 40px);
   overflow-y: auto;
+  display: none;
 }
 
-.fpl-mobile-panel.hidden {
-  display: none;
+.fpl-mobile-panel.is-open {
+  display: block;
 }
 
 .fpl-m-section-btn {
@@ -194,12 +213,17 @@
   text-align: left;
 }
 
+.fpl-m-section-btn > * {
+  pointer-events: none;
+}
+
 .fpl-m-sublist {
   background-color: #15171c;
   border-bottom: 1px solid #292d37;
+  display: block;
 }
 
-.fpl-m-sublist.hidden {
+.fpl-m-sublist.is-collapsed {
   display: none;
 }
 
@@ -238,7 +262,7 @@ html.light-theme .fpl-nav-trigger {
 }
 
 html.light-theme .fpl-nav-trigger:hover,
-html.light-theme .fpl-nav-trigger[aria-expanded="true"] {
+html.light-theme .fpl-nav-trigger.is-open {
   background-color: #f1f5f9;
   color: #0f172a;
 }
