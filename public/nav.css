@@ -290,3 +290,67 @@ html.light-theme .fpl-m-section-btn {
   background-color: #f8fafc;
   border-color: #e2e8f0;
 }
+
+
+
+/* Gameweek Deadline Countdown Pill in Top Nav */
+.fpl-gw-countdown {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 12px;
+  height: 40px;
+  background-color: #121418;
+  border-left: 1px solid #2c303a;
+  color: #e5e7eb;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.fpl-gw-badge {
+  background-color: #37003c;
+  color: #00ff87;
+  font-weight: 800;
+  font-size: 11px;
+  padding: 2px 6px;
+  border-radius: 3px;
+  letter-spacing: 0.02em;
+}
+
+.fpl-gw-timer {
+  color: #5cf284;
+  font-weight: 700;
+}
+
+.fpl-gw-timer.is-urgent {
+  color: #fbbf24;
+}
+
+.fpl-mobile-gw {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #5cf284;
+  font-variant-numeric: tabular-nums;
+  margin-left: auto;
+  margin-right: 10px;
+}
+
+html.light-theme .fpl-gw-countdown {
+  background-color: #f1f5f9;
+  border-left-color: #d1d5db;
+  color: #111827;
+}
+
+html.light-theme .fpl-gw-timer {
+  color: #15803d;
+}
+
+html.light-theme .fpl-mobile-gw {
+  color: #15803d;
+}
