@@ -1,5 +1,7 @@
 (function () {
   const THEME_STORAGE_KEY = "fpl.theme.mode";
+  const API_BASE = "/api";
+  const DIRECT_FPL_BASE = "https://fantasy.premierleague.com/api";
 
   const GROUPS = [
     {
@@ -46,6 +48,9 @@
     </svg>
   `;
 
+  let nextDeadline = null; // { gw: number, timeMs: number, localStr: string }
+  let countdownInterval = null;
+
   function getCurrentPageKey() {
     const file = (window.location.pathname.split("/").pop() || "index.html").toLowerCase();
     const params = new URLSearchParams(window.location.search);
@@ -69,6 +74,99 @@
 
     document.documentElement.classList.toggle("light-theme", useLight);
     document.documentElement.style.colorScheme = useLight ? "light" : "dark";
+  }
+
+  function formatCountdownParts(diffMs) {
+    if (diffMs <= 0) {
+      return { text: "Deadline Passed", urgent: false };
+    }
+    const totalSec = Math.floor(diffMs / 1000);
+    const days = Math.floor(totalSec / 86400);
+    const hours = Math.floor((totalSec % 86400) / 3600);
+    const mins = Math.floor((totalSec % 3600) / 60);
+    const secs = totalSec % 60;
+
+    const pad = (n) => String(n).padStart(2, "0");
+    const parts = [];
+    if (days > 0) parts.push(`${days}d`);
+    parts.push(`${pad(hours)}h`, `${pad(mins)}m`, `${pad(secs)}s`);
+
+    return {
+      text: parts.join(" "),
+      urgent: diffMs < 6 * 3600 * 1000 // under 6 hours
+    };
+  }
+
+  function updateCountdownDom() {
+    const desktopBadge = document.getElementById("fpl-nav-gw-badge");
+    const desktopTimer = document.getElementById("fpl-nav-gw-timer");
+    const mobileTimer = document.getElementById("fpl-mobile-gw-timer");
+    const wrap = document.getElementById("fpl-nav-gw-box");
+
+    if (!nextDeadline) {
+      if (desktopTimer) desktopTimer.textContent = "Syncing...";
+      if (mobileTimer) mobileTimer.textContent = "GW --";
+      return;
+    }
+
+    const diffMs = nextDeadline.timeMs - Date.now();
+    const { text, urgent } = formatCountdownParts(diffMs);
+
+    if (desktopBadge) desktopBadge.textContent = `GW${nextDeadline.gw}`;
+    if (desktopTimer) {
+      desktopTimer.textContent = text;
+      desktopTimer.classList.toggle("is-urgent", urgent);
+    }
+    if (wrap) {
+      wrap.title = `GW${nextDeadline.gw} Deadline: ${nextDeadline.localStr}`;
+    }
+    if (mobileTimer) {
+      mobileTimer.textContent = `GW${nextDeadline.gw}: ${text}`;
+    }
+  }
+
+  async function loadNextDeadline() {
+    try {
+      let data = window.__fplBootstrapCache || null;
+      if (!data) {
+        const res = await fetch(`${API_BASE}/bootstrap-static/`, { headers: { Accept: "application/json" } });
+        if (res.ok) {
+          data = await res.json();
+        } else {
+          const direct = await fetch(`${DIRECT_FPL_BASE}/bootstrap-static/`);
+          if (!direct.ok) return;
+          data = await direct.json();
+        }
+        window.__fplBootstrapCache = data;
+      }
+
+      const events = Array.isArray(data?.events) ? data.events : [];
+      const now = Date.now();
+      const target =
+        events.find((e) => e.is_next) ||
+        events.find((e) => e.deadline_time && new Date(e.deadline_time).getTime() > now) ||
+        null;
+
+      if (target && target.deadline_time) {
+        const dt = new Date(target.deadline_time);
+        nextDeadline = {
+          gw: target.id,
+          timeMs: dt.getTime(),
+          localStr: dt.toLocaleString([], {
+            weekday: "short",
+            day: "numeric",
+            month: "short",
+            hour: "2-digit",
+            minute: "2-digit"
+          })
+        };
+      }
+    } catch (_) {}
+
+    updateCountdownDom();
+    if (!countdownInterval) {
+      countdownInterval = setInterval(updateCountdownDom, 1000);
+    }
   }
 
   function closeAllDesktopMenus(exceptId = null) {
@@ -154,6 +252,14 @@
       </div>
     `;
 
+    const desktopCountdownHtml = `
+      <div id="fpl-nav-gw-box" class="fpl-gw-countdown" title="Next FPL Gameweek Deadline">
+        <span id="fpl-nav-gw-badge" class="fpl-gw-badge">GW--</span>
+        <span>Deadline:</span>
+        <span id="fpl-nav-gw-timer" class="fpl-gw-timer">Syncing...</span>
+      </div>
+    `;
+
     const mobileSectionsHtml = GROUPS.map((grp) => {
       const subId = `fpl-msub-${grp.id}`;
       const linksHtml = grp.items
@@ -202,8 +308,11 @@
             ${themeMenuHtml}
           </nav>
 
+          ${desktopCountdownHtml}
+
           <div class="fpl-mobile-strip">
             <span class="fpl-mobile-title">FPL Form</span>
+            <span id="fpl-mobile-gw-timer" class="fpl-mobile-gw">GW --</span>
             <button
               id="fpl-mobile-ham"
               type="button"
@@ -231,9 +340,10 @@
         </nav>
       </header>
     `;
+
+    updateCountdownDom();
   }
 
-  // Single delegated document listener handles all clicks cleanly
   document.addEventListener("click", (e) => {
     const ddBtn = e.target.closest("[data-dd-btn]");
     if (ddBtn) {
@@ -293,8 +403,12 @@
   applyTheme(localStorage.getItem(THEME_STORAGE_KEY) || "system");
 
   if (document.readyState === "loading") {
-    document.addEventListener("DOMContentLoaded", renderNav);
+    document.addEventListener("DOMContentLoaded", () => {
+      renderNav();
+      loadNextDeadline();
+    });
   } else {
     renderNav();
+    loadNextDeadline();
   }
 })();
