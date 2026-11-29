@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>FPL Player Comparer</title>
   <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="nav.css" />
   <style>
     :root {
       color-scheme: dark;
@@ -484,6 +485,8 @@
   </style>
 </head>
 <body>
+  <div id="shared-fpl-nav"></div>
+  
   <header class="cmp-header px-4 py-3 flex items-center justify-between gap-3">
     <div class="flex items-center gap-3 min-w-0">
       <a
@@ -1295,5 +1298,7 @@
       }
     });
   </script>
+
+  <script src="nav.js" defer></script>
 </body>
 </html>
