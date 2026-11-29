@@ -12,7 +12,7 @@ const appState = {
   selectedLeagueId: null,
   standingsView: "Standard View",
   activePitchView: false,
-  oppPitchView: true,
+  oppPitchView: false,
   selectedOpponentId: null,
   expandedLeagueEntryId: null, // Inline expand-down row in mini-league table
   col3Mode: "opponent",
@@ -39,8 +39,17 @@ const appState = {
 
 let __deadlineIntervalId = null;
 
+function escapeHtml(str) {
+  return String(str ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
 /* =========================================================================
-   AUTOMATIC SYSTEM THEME SYNC (LIGHT / DARK, NO BUTTONS)
+   AUTOMATIC SYSTEM THEME SYNC (LIGHT / DARK)
    ========================================================================= */
 function syncSystemTheme() {
   const prefersLight =
@@ -65,7 +74,7 @@ function initSystemTheme() {
 }
 
 /* =========================================================================
-   CENTERED GREEN LOADING SPINNER HELPER (NO "LOADING..." TEXT)
+   CENTERED GREEN LOADING SPINNER HELPER
    ========================================================================= */
 function renderCenteredSpinnerHtml(minHeightPx = 72) {
   return `
@@ -142,7 +151,7 @@ function renderOfficialJerseyHtml(teamCode, isGoalkeeper = false, sizeClass = "w
   const fallbackFill = isGoalkeeper ? "#eab308" : "#dc2626";
   return `
     <img
-      src="${url}"
+      src="${escapeHtml(url)}"
       alt="Kit"
       class="${sizeClass} object-contain inline-block shrink-0"
       onerror="this.onerror=null;this.src='data:image/svg+xml;utf8,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22><path d=%22M6 4L2 8l3 3 2-1.5V20h10V9.5L19 11l3-3-4-4-3 2c-1.2.8-4.8.8-6 0L6 4z%22 fill=%22${encodeURIComponent(fallbackFill)}%22 stroke=%22%23111%22 stroke-width=%221.5%22/></svg>';"
@@ -257,7 +266,7 @@ function startDeadlineTicker() {
 }
 
 /* =========================================================================
-   LOGIN & TEAM ID ENTRY (STRICTLY REQUIRES AN ENTERED TEAM ID)
+   LOGIN & TEAM ID ENTRY
    ========================================================================= */
 async function handleTeamIdSubmit() {
   const input = document.getElementById("team-id-input");
@@ -310,6 +319,7 @@ async function loadUserByTeamId(teamId, preferredLeagueId = null, preferredGw = 
     if (!appState.bootstrap) {
       const boot = await fetchFplJson("/bootstrap-static/");
       appState.bootstrap = boot;
+      window.__fplBootstrapCache = boot;
       appState.events = boot.events || [];
       appState.elementsById = new Map((boot.elements || []).map((el) => [el.id, el]));
       appState.teamsById = new Map((boot.teams || []).map((t) => [t.id, t]));
@@ -809,7 +819,7 @@ function renderStandingsTable() {
 }
 
 /* =========================================================================
-   ACTIVE MANAGER PANEL & SQUAD (FROM FPL ENTRY, HISTORY & PICKS ENDPOINTS)
+   ACTIVE MANAGER PANEL & SQUAD (WITH PITCH VIEW TOGGLE)
    ========================================================================= */
 function getPlayerInfo(elementId) {
   const el = appState.elementsById.get(elementId) || {};
@@ -831,6 +841,120 @@ function getPlayerInfo(elementId) {
     selectedByPercent: parseFloat(el.selected_by_percent || "0") || 0,
     stats: liveStats
   };
+}
+
+function buildPitchHtml(enrichedPicks) {
+  const starters = enrichedPicks.filter((p) => !p.isSub);
+  const subs = enrichedPicks.filter((p) => p.isSub);
+
+  const lines = [
+    starters.filter((p) => p.pos === "GKP"),
+    starters.filter((p) => p.pos === "DEF"),
+    starters.filter((p) => p.pos === "MID"),
+    starters.filter((p) => p.pos === "FWD")
+  ];
+
+  const renderPitchSlot = (p, isBench = false) => {
+    const capBadge = p.isCap
+      ? `<span class="cap-badge">C</span>`
+      : p.isVice
+      ? `<span class="cap-badge" style="background:#374151;">V</span>`
+      : "";
+
+    return `
+      <div class="flex flex-col items-center w-[64px] sm:w-[74px] text-center">
+        <div class="relative flex items-center justify-center mb-0.5">
+          ${renderOfficialJerseyHtml(p.teamCode, p.isGoalkeeper, "w-7 h-7 sm:w-8 sm:h-8")}
+          ${capBadge ? `<span class="absolute -top-1 -right-2">${capBadge}</span>` : ""}
+        </div>
+        <div class="w-full bg-[#111317] text-white text-[10px] font-bold px-1 py-0.5 rounded-t truncate">
+          ${escapeHtml(p.name)}
+        </div>
+        <div class="w-full ${isBench ? "bg-gray-200 text-gray-900" : "bg-[#00ff87] text-[#111317]"} text-[10px] font-extrabold px-1 py-0.5 rounded-b">
+          ${p.displayPts} pts
+        </div>
+      </div>
+    `;
+  };
+
+  return `
+    <div class="rounded border border-[#255c39] bg-gradient-to-b from-[#237440] to-[#1b5e33] p-2.5 space-y-2.5">
+      ${lines
+        .map((rowPlayers) =>
+          rowPlayers.length
+            ? `<div class="flex flex-wrap justify-center gap-2">${rowPlayers.map((p) => renderPitchSlot(p, false)).join("")}</div>`
+            : ""
+        )
+        .join("")}
+      ${
+        subs.length
+          ? `
+        <div class="pt-2 border-t border-white/20 bg-black/25 rounded p-1.5">
+          <div class="text-[9.5px] font-bold uppercase tracking-wider text-gray-200 mb-1">Bench</div>
+          <div class="flex flex-wrap justify-center gap-2">${subs.map((p) => renderPitchSlot(p, true)).join("")}</div>
+        </div>
+      `
+          : ""
+      }
+    </div>
+  `;
+}
+
+function renderActiveSquadViews() {
+  const enriched = enrichPicksList(appState.picksData);
+  const tbody = document.getElementById("active-squad-tbody");
+  const pitchWrap = document.getElementById("active-squad-pitch-container");
+  const listWrap = document.getElementById("active-squad-list-container");
+  const toggleEl = document.getElementById("active-pitch-toggle");
+
+  if (toggleEl) {
+    toggleEl.classList.toggle("active", appState.activePitchView);
+    toggleEl.setAttribute("aria-checked", String(appState.activePitchView));
+  }
+
+  if (listWrap) listWrap.classList.toggle("hidden", appState.activePitchView);
+  if (pitchWrap) {
+    pitchWrap.classList.toggle("hidden", !appState.activePitchView);
+    if (appState.activePitchView) {
+      pitchWrap.innerHTML = enriched.length
+        ? buildPitchHtml(enriched)
+        : `<div class="text-xs text-gray-400 py-4 text-center">No squad picks available for GW ${appState.gw}.</div>`;
+    }
+  }
+
+  if (tbody) {
+    tbody.innerHTML = enriched.length
+      ? enriched
+          .map((p) => {
+            const subLabel = p.isSub ? `<span class="text-[10px] text-gray-400 ml-1">(SUB)</span>` : "";
+            const capLabel = p.isCap
+              ? `<span class="cap-badge ml-1">C</span>`
+              : p.isVice
+              ? `<span class="cap-badge ml-1" style="background:#374151;">V</span>`
+              : "";
+            return `
+              <tr class="${p.isSub ? "opacity-75" : ""}">
+                <td class="pl-2 py-1.5">
+                  <div class="flex items-center gap-1.5">
+                    ${renderOfficialJerseyHtml(p.teamCode, p.isGoalkeeper, "w-4 h-4")}
+                    <span class="font-bold text-white truncate max-w-[110px]">${escapeHtml(p.name)}</span>
+                    ${capLabel}${subLabel}
+                  </div>
+                </td>
+                <td class="text-gray-300 text-[11px]">${escapeHtml(p.pos)} · ${escapeHtml(p.teamShort)}</td>
+                <td class="text-right font-bold text-white">${p.displayPts}</td>
+                <td class="text-right pr-2 text-gray-300 text-[11px]">${p.selectedByPercent.toFixed(1)}%</td>
+              </tr>
+            `;
+          })
+          .join("")
+      : `<tr><td colspan="4" class="text-center py-4 text-gray-400">No picks loaded</td></tr>`;
+  }
+}
+
+function toggleActivePitchView() {
+  appState.activePitchView = !appState.activePitchView;
+  renderActiveSquadViews();
 }
 
 function renderActiveTeamPanel() {
@@ -856,235 +980,203 @@ function renderActiveTeamPanel() {
   const seasonsCount = pastSeasons.length;
   const lastThree = pastSeasons.slice(-3);
   const avg3 = lastThree.length
-    ? Math.round(lastThree.reduce((acc, s) => acc + (s.total_points || 0), 0) / lastThree.length).toLocaleString()
-    : "-";
-  document.getElementById("meta-seasons-link").textContent = `${seasonsCount} Seasons`;
-  document.getElementById("meta-history-sub").textContent = lastThree.length ? ` (Last ${lastThree.length} Avg.: ${avg3})` : "";
+    ? Math.round(lastThree.reduce((acc, s) => acc + (s.total_points || 0), 0) / lastThree.length)
+    : null;
 
-  const totalPts = entryHist.total_points ?? entry.summary_overall_points ?? "-";
-  const gwPts = entryHist.points ?? entry.summary_event_points ?? 0;
-  const transferCost = entryHist.event_transfers_cost || 0;
-  const gwNet = gwPts - transferCost;
+  const seasonsLink = document.getElementById("meta-seasons-link");
+  const historySub = document.getElementById("meta-history-sub");
+  if (seasonsLink) {
+    seasonsLink.textContent = seasonsCount ? `${seasonsCount} Seasons` : "1st Season";
+  }
+  if (historySub) {
+    historySub.textContent = avg3 ? ` (Last 3 Avg.: ${avg3.toLocaleString()})` : "";
+  }
 
-  document.getElementById("meta-total-pts").textContent = String(totalPts);
-  document.getElementById("meta-gw-pts").textContent = `${gwPts} pts`;
-  document.getElementById("meta-transfers").textContent = `${entryHist.event_transfers ?? 0} (${transferCost ? `-${transferCost} pts` : "0 pts"})`;
+  const totalPts = entryHist.total_points ?? gwHist.total_points ?? entry.summary_overall_points ?? 0;
+  const gwPts = entryHist.points ?? gwHist.points ?? entry.summary_event_points ?? 0;
+  const transfersCost = entryHist.event_transfers_cost ?? gwHist.event_transfers_cost ?? 0;
+  const transfersCount = entryHist.event_transfers ?? gwHist.event_transfers ?? 0;
+  const bankVal = typeof entryHist.bank === "number" ? (entryHist.bank / 10).toFixed(1) : "0.0";
+  const teamVal = typeof entryHist.value === "number"
+    ? (entryHist.value / 10).toFixed(1)
+    : (entry.last_deadline_value ? (entry.last_deadline_value / 10).toFixed(1) : "-");
 
-  const overallRank = entryHist.overall_rank ?? entry.summary_overall_rank;
-  const gwRank = entryHist.rank ?? entry.summary_event_rank;
+  document.getElementById("meta-total-pts").textContent = Number(totalPts).toLocaleString();
+  document.getElementById("meta-gw-pts").textContent = String(gwPts);
+  document.getElementById("meta-transfers").textContent =
+    transfersCost > 0 ? `${transfersCount} (-${transfersCost} pts)` : `${transfersCount} (Free)`;
+
+  const overallRank = entryHist.overall_rank ?? gwHist.overall_rank ?? entry.summary_overall_rank;
+  const gwRank = entryHist.rank ?? gwHist.rank ?? entry.summary_event_rank;
   document.getElementById("meta-live-rank").textContent = overallRank ? Number(overallRank).toLocaleString() : "-";
   document.getElementById("meta-gw-rank").textContent = gwRank ? `(GW: ${Number(gwRank).toLocaleString()})` : "";
 
-  const activeChip = picksData && picksData.active_chip;
-  const usedChipNames = chipsPlayed.map((c) => formatChipShort(c.name));
+  const activeChip = picksData && picksData.active_chip ? formatChipShort(picksData.active_chip) : null;
   const chipRowEl = document.getElementById("meta-chip-row");
-  chipRowEl.innerHTML = `
-    <span class="chip-pill">${escapeHtml(formatChipShort(activeChip) || "None")}</span>
-    <span class="text-[11px] text-gray-300">(Used: ${usedChipNames.length ? escapeHtml(usedChipNames.join(", ")) : "None"})</span>
-  `;
+  if (chipRowEl) {
+    const usedChipsHtml = chipsPlayed
+      .map((c) => `<span class="chip-pill">${escapeHtml(formatChipShort(c.name) || c.name)}</span>`)
+      .join(" ");
+    chipRowEl.innerHTML = `${
+      activeChip ? `<span class="chip-pill">${escapeHtml(activeChip)}</span>` : `<span class="text-gray-400">None</span>`
+    }${usedChipsHtml ? ` <span class="text-[11px] text-gray-300">(Used: ${usedChipsHtml})</span>` : ""}`;
+  }
 
-  const valM = entryHist.value ? (entryHist.value / 10).toFixed(1) : (entry.last_deadline_value ? (entry.last_deadline_value / 10).toFixed(1) : "-");
-  const bankM = typeof entryHist.bank === "number" ? (entryHist.bank / 10).toFixed(1) : (typeof entry.last_deadline_bank === "number" ? (entry.last_deadline_bank / 10).toFixed(1) : "-");
-  document.getElementById("meta-team-value").innerHTML = `${valM}m <span class="text-gray-300 font-normal">(Bank: ${bankM}m)</span>`;
+  document.getElementById("meta-team-value").textContent =
+    teamVal !== "-" ? `${teamVal}m (${(Number(teamVal) - Number(bankVal)).toFixed(1)}m + ${bankVal}m bank)` : "-";
 
+  const gwNet = Number(gwPts) - Number(transfersCost);
   document.getElementById("box-gw-net").textContent = String(gwNet);
 
-  const activeLeague = getActiveLeagueMeta();
-  document.getElementById("box-safety").textContent = activeLeague && activeLeague.entry_rank
-    ? `Rank #${Number(activeLeague.entry_rank).toLocaleString()}`
-    : "-";
-
-  const enrichedPicks = enrichPicksList(picksData).map((p) => ({
-    ...p,
-    imp: Math.round(p.selectedByPercent)
-  }));
-
-  const tbody = document.getElementById("active-squad-tbody");
-  tbody.innerHTML = enrichedPicks.map((p) => {
-    const subDividerClass = p.isSub ? "bg-[#23262b] border-t-2 border-[#4b515c]" : "";
-    const statusLabel = p.minutes > 0 ? `${p.minutes}'` : p.teamShort;
-    const statusHtml = p.minutes >= 90
-      ? `<span class="status-done-pill">90' (${p.teamShort})</span>`
-      : `<span class="text-gray-200 text-[11.5px]">${escapeHtml(statusLabel)}</span>`;
-
-    return `
-      <tr class="${subDividerClass}">
-        <td class="pl-2">
-          <div class="flex items-center gap-1.5">
-            ${renderOfficialJerseyHtml(p.teamCode, p.isGoalkeeper, "w-4 h-4")}
-            <span class="font-semibold text-white text-[12px] truncate max-w-[92px]">${escapeHtml(p.name)}</span>
-            ${p.isCap ? `<span class="cap-badge" title="Captain">C</span>` : ""}
-            ${p.isVice ? `<span class="cap-badge" title="Vice-Captain">V</span>` : ""}
-          </div>
-        </td>
-        <td>${statusHtml}</td>
-        <td class="text-right font-bold text-white">${p.displayPts}</td>
-        <td class="text-right pr-2">${renderImpactBar(p.imp)}</td>
-      </tr>
-    `;
-  }).join("");
-
-  if (appState.activePitchView) {
-    document.getElementById("active-squad-pitch-container").innerHTML = buildPitchHtml(enrichedPicks);
+  const results = (appState.standingsData && appState.standingsData.standings && appState.standingsData.standings.results) || [];
+  const avgLeagueGw = results.length
+    ? Math.round(results.reduce((s, r) => s + (r.event_total || 0), 0) / results.length)
+    : 45;
+  const diffSafety = gwNet - avgLeagueGw;
+  const safetyEl = document.getElementById("box-safety");
+  if (safetyEl) {
+    safetyEl.textContent = `${avgLeagueGw} (${diffSafety >= 0 ? "+" : ""}${diffSafety})`;
   }
 
-  renderBottomSubTabTable(enrichedPicks);
-}
-
-function toggleActivePitchView() {
-  appState.activePitchView = !appState.activePitchView;
-  const toggle = document.getElementById("active-pitch-toggle");
-  const listEl = document.getElementById("active-squad-list-container");
-  const pitchEl = document.getElementById("active-squad-pitch-container");
-
-  toggle.classList.toggle("active", appState.activePitchView);
-  toggle.setAttribute("aria-checked", String(appState.activePitchView));
-
-  if (appState.activePitchView) {
-    listEl.classList.add("hidden");
-    pitchEl.classList.remove("hidden");
-    renderActiveTeamPanel();
-  } else {
-    listEl.classList.remove("hidden");
-    pitchEl.classList.add("hidden");
-  }
-}
-
-function buildPitchHtml(players) {
-  const starters = players.filter((p) => !p.isSub);
-  const subs = players.filter((p) => p.isSub);
-  const gkp = starters.filter((p) => p.pos === "GKP");
-  const def = starters.filter((p) => p.pos === "DEF");
-  const mid = starters.filter((p) => p.pos === "MID");
-  const fwd = starters.filter((p) => p.pos === "FWD");
-
-  const renderCard = (p) => {
-    const hasPlayed = p.minutes > 0;
-    const ptsText = hasPlayed ? `${p.displayPts} pts` : (p.teamShort || "-");
-    return `
-      <div class="pitch-player-card" title="${escapeHtml(p.name)} (${escapeHtml(p.teamShort)})">
-        <div class="pitch-shirt-wrap">
-          ${renderOfficialJerseyHtml(p.teamCode, p.isGoalkeeper, "pitch-shirt-img")}
-          ${p.isCap ? `<span class="pitch-cap-pin">C</span>` : ""}
-          ${p.isVice ? `<span class="pitch-cap-pin" style="background:#4b5563;">V</span>` : ""}
-        </div>
-        <div class="pitch-name-plate">${escapeHtml(p.name)}</div>
-        <div class="pitch-pts-plate ${hasPlayed ? "live-green" : ""}">${escapeHtml(ptsText)}</div>
-      </div>
-    `;
-  };
-
-  return `
-    <div class="pitch-perspective-wrapper">
-      <div class="pitch-row">${gkp.map(renderCard).join("")}</div>
-      <div class="pitch-row">${def.map(renderCard).join("")}</div>
-      <div class="pitch-row">${mid.map(renderCard).join("")}</div>
-      <div class="pitch-row">${fwd.map(renderCard).join("")}</div>
-    </div>
-    <div class="mt-2 bg-[#23262b] border border-[#3d424a] rounded p-2">
-      <div class="text-[10.5px] font-bold uppercase tracking-wider text-gray-400 mb-1.5">Substitutes Bench</div>
-      <div class="flex justify-around gap-1 overflow-x-auto">${subs.map(renderCard).join("")}</div>
-    </div>
-  `;
-}
-
-function setBottomSubTab(tab) {
-  appState.bottomSubTab = tab;
-  const btnOther = document.getElementById("subtab-other-players");
-  const btnTrans = document.getElementById("subtab-transfer-suggestions");
-  if (tab === "other") {
-    btnOther.className = "bg-[#2b2e33] text-white text-xs font-semibold px-3 py-1.5 rounded-t border-t border-x border-[#3d424a] cursor-pointer";
-    btnTrans.className = "bg-[#1b1d21] hover:bg-[#26292e] text-gray-300 text-xs font-semibold px-3 py-1.5 rounded-t cursor-pointer";
-  } else {
-    btnTrans.className = "bg-[#2b2e33] text-white text-xs font-semibold px-3 py-1.5 rounded-t border-t border-x border-[#3d424a] cursor-pointer";
-    btnOther.className = "bg-[#1b1d21] hover:bg-[#26292e] text-gray-300 text-xs font-semibold px-3 py-1.5 rounded-t cursor-pointer";
-  }
-  renderActiveTeamPanel();
-}
-
-function renderBottomSubTabTable(currentPicks = []) {
-  const tbody = document.getElementById("bottom-players-tbody");
-  if (!tbody || !appState.bootstrap) return;
-
-  const ownedIds = new Set(currentPicks.map((p) => p.id));
-  const allElements = appState.bootstrap.elements || [];
-
-  const rows = appState.bottomSubTab === "other"
-    ? allElements
-        .filter((el) => !ownedIds.has(el.id))
-        .sort((a, b) => parseFloat(b.selected_by_percent || 0) - parseFloat(a.selected_by_percent || 0))
-        .slice(0, 8)
-    : allElements
-        .filter((el) => !ownedIds.has(el.id))
-        .sort((a, b) => parseFloat(b.form || 0) - parseFloat(a.form || 0))
-        .slice(0, 8);
-
-  tbody.innerHTML = rows.map((el) => {
-    const info = getPlayerInfo(el.id);
-    const imp = Math.round(parseFloat(el.selected_by_percent || 0));
-    const subMetric = appState.bottomSubTab === "other" ? `${imp}% Sel` : `Form ${el.form}`;
-    return `
-      <tr>
-        <td class="pl-2 font-semibold text-white text-[12px]">
-          <div class="flex items-center gap-1.5">
-            ${renderOfficialJerseyHtml(info.teamCode, info.isGoalkeeper, "w-4 h-4")}
-            <span>${escapeHtml(info.name)}</span>
-          </div>
-        </td>
-        <td class="text-gray-300 text-[11px]">${escapeHtml(subMetric)}</td>
-        <td class="text-right font-bold text-white">${info.pts}</td>
-        <td class="text-right pr-2">${renderImpactBar(imp)}</td>
-      </tr>
-    `;
-  }).join("");
+  renderActiveSquadViews();
+  renderBottomSubTab();
 }
 
 /* =========================================================================
-   COLUMN 3: OPPONENT COMPARISON & EXPAND-DOWN PITCH VIEW ON TEAM CLICK
+   BOTTOM SUB-TABS & COLUMN 3 (OPPONENT + MORE DROPDOWN)
    ========================================================================= */
+function setBottomSubTab(tab) {
+  appState.bottomSubTab = tab;
+  const otherBtn = document.getElementById("subtab-other-players");
+  const trBtn = document.getElementById("subtab-transfer-suggestions");
+  if (otherBtn) {
+    otherBtn.className = tab === "other"
+      ? "bg-[#2b2e33] text-white text-xs font-semibold px-3 py-1.5 rounded-t border-t border-x border-[#3d424a] cursor-pointer"
+      : "bg-[#1b1d21] hover:bg-[#26292e] text-gray-300 text-xs font-semibold px-3 py-1.5 rounded-t cursor-pointer";
+  }
+  if (trBtn) {
+    trBtn.className = tab === "transfers"
+      ? "bg-[#2b2e33] text-white text-xs font-semibold px-3 py-1.5 rounded-t border-t border-x border-[#3d424a] cursor-pointer"
+      : "bg-[#1b1d21] hover:bg-[#26292e] text-gray-300 text-xs font-semibold px-3 py-1.5 rounded-t cursor-pointer";
+  }
+  renderBottomSubTab();
+}
+
+function renderBottomSubTab() {
+  const tbody = document.getElementById("bottom-players-tbody");
+  if (!tbody) return;
+
+  const ownedIds = new Set(((appState.picksData && appState.picksData.picks) || []).map((p) => p.element));
+  const candidates = [...appState.elementsById.values()]
+    .filter((el) => !ownedIds.has(el.id))
+    .map((el) => getPlayerInfo(el.id))
+    .sort((a, b) => (appState.bottomSubTab === "transfers" ? b.selectedByPercent - a.selectedByPercent : b.pts - a.pts))
+    .slice(0, 6);
+
+  tbody.innerHTML = candidates.length
+    ? candidates
+        .map((p) => `
+          <tr>
+            <td class="pl-2 py-1.5">
+              <div class="flex items-center gap-1.5">
+                ${renderOfficialJerseyHtml(p.teamCode, p.isGoalkeeper, "w-4 h-4")}
+                <span class="font-bold text-white truncate max-w-[110px]">${escapeHtml(p.name)}</span>
+              </div>
+            </td>
+            <td class="text-gray-300 text-[11px]">${escapeHtml(p.pos)} · ${escapeHtml(p.teamShort)}</td>
+            <td class="text-right font-bold text-white">${p.pts}</td>
+            <td class="text-right pr-2 text-gray-300 text-[11px]">${p.selectedByPercent.toFixed(1)}%</td>
+          </tr>
+        `)
+        .join("")
+    : `<tr><td colspan="4" class="text-center py-3 text-gray-400">No suggestions available</td></tr>`;
+}
+
 async function selectOpponent(entryId) {
   const key = String(entryId);
-  const alreadyExpanded = String(appState.expandedLeagueEntryId) === key;
-
   appState.selectedOpponentId = key;
-  appState.expandedLeagueEntryId = alreadyExpanded ? null : key;
+  appState.expandedLeagueEntryId = appState.expandedLeagueEntryId === key ? null : key;
   appState.col3Mode = "opponent";
-  appState.oppPitchView = true;
 
-  const toggle = document.getElementById("opp-pitch-toggle");
-  if (toggle) {
-    toggle.classList.add("active");
-    toggle.setAttribute("aria-checked", "true");
+  try {
+    appState.oppPicksData = await fetchPicksCached(key, appState.gw);
+  } catch (_) {
+    appState.oppPicksData = null;
   }
 
   renderStandingsTable();
-
-  const results = (appState.standingsData && appState.standingsData.standings && appState.standingsData.standings.results) || [];
-  const oppRow = results.find((r) => String(r.entry) === key);
-
-  const titleEl = document.getElementById("opponent-panel-title");
-  const areaEl = document.getElementById("col3-content-area");
-  if (titleEl) titleEl.textContent = oppRow ? oppRow.entry_name : `#${key}`;
-  if (areaEl) areaEl.innerHTML = renderCenteredSpinnerHtml(140);
-
-  if (appState.gw) {
-    try {
-      appState.oppPicksData = await fetchPicksCached(key, appState.gw);
-    } catch (_) {
-      appState.oppPicksData = null;
-    }
-  }
-
-  renderStandingsTable();
-  renderCol3Panel();
+  renderCol3Opponent();
 }
 
 function toggleOppPitchView() {
   appState.oppPitchView = !appState.oppPitchView;
-  const toggle = document.getElementById("opp-pitch-toggle");
-  toggle.classList.toggle("active", appState.oppPitchView);
-  toggle.setAttribute("aria-checked", String(appState.oppPitchView));
-  renderCol3Panel();
+  renderCol3Opponent();
+}
+
+function renderCol3Opponent() {
+  const toggleEl = document.getElementById("opp-pitch-toggle");
+  const titleEl = document.getElementById("opponent-panel-title");
+  const area = document.getElementById("col3-content-area");
+  if (!area) return;
+
+  if (toggleEl) {
+    toggleEl.classList.toggle("active", appState.oppPitchView);
+    toggleEl.setAttribute("aria-checked", String(appState.oppPitchView));
+  }
+
+  const results = (appState.standingsData && appState.standingsData.standings && appState.standingsData.standings.results) || [];
+  const oppRow = results.find((r) => String(r.entry) === String(appState.selectedOpponentId));
+
+  if (!oppRow) {
+    if (titleEl) titleEl.textContent = "Select Team";
+    area.innerHTML = `Click on a team from your league to compare with your own team.`;
+    return;
+  }
+
+  if (titleEl) titleEl.textContent = oppRow.entry_name || "Opponent";
+  const oppPicks = enrichPicksList(appState.oppPicksData);
+
+  area.innerHTML = `
+    <div class="space-y-2.5">
+      <div class="flex items-center justify-between border-b border-[#2c3037] pb-2">
+        <div>
+          <div class="font-bold text-white">${escapeHtml(oppRow.entry_name)}</div>
+          <div class="text-[11px] text-gray-400">${escapeHtml(oppRow.player_name)} · Rank #${oppRow.rank}</div>
+        </div>
+        <div class="text-right">
+          <div class="text-sm font-extrabold text-[#4ade80]">${oppRow.event_total} pts</div>
+          <div class="text-[10.5px] text-gray-400">Total: ${oppRow.total}</div>
+        </div>
+      </div>
+
+      ${
+        appState.oppPitchView && oppPicks.length
+          ? buildPitchHtml(oppPicks)
+          : oppPicks.length
+          ? `
+          <table class="dense-table">
+            <thead>
+              <tr>
+                <th class="text-left pl-1">Player</th>
+                <th class="text-left">Pos</th>
+                <th class="text-right pr-1">Pts</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${oppPicks.map((p) => `
+                <tr>
+                  <td class="pl-1 py-1 font-semibold text-white">${escapeHtml(p.name)}${p.isCap ? ` <span class="cap-badge">C</span>` : ""}</td>
+                  <td class="text-gray-400 text-[11px]">${escapeHtml(p.pos)}</td>
+                  <td class="text-right pr-1 font-bold text-white">${p.displayPts}</td>
+                </tr>
+              `).join("")}
+            </tbody>
+          </table>
+        `
+          : `<div class="text-gray-400 py-3 text-center">No picks loaded for this manager.</div>`
+      }
+    </div>
+  `;
 }
 
 function toggleMoreDropdown() {
@@ -1094,446 +1186,213 @@ function toggleMoreDropdown() {
 
 function setCol3Mode(mode) {
   appState.col3Mode = mode;
-  document.getElementById("more-dropdown-menu").classList.add("hidden");
-  renderCol3Panel();
-}
+  document.getElementById("more-dropdown-menu")?.classList.add("hidden");
+  const area = document.getElementById("col3-content-area");
+  const heading = document.getElementById("opponent-panel-title");
+  if (!area) return;
 
-function renderCol3Panel() {
-  const titleEl = document.getElementById("opponent-panel-title");
-  const areaEl = document.getElementById("col3-content-area");
-  const toggleEl = document.getElementById("opp-pitch-toggle");
-  if (!titleEl || !areaEl) return;
+  const titles = {
+    opponent: appState.selectedOpponentId ? "Opponent Comparison" : "Select Team",
+    statistics: "Statistics",
+    highlights: "Highlights",
+    "in-play": "In Play",
+    "league-race": "League Race",
+    settings: "Settings"
+  };
+  if (heading && titles[mode]) heading.textContent = titles[mode];
 
-  if (toggleEl) {
-    toggleEl.classList.toggle("active", appState.oppPitchView);
-    toggleEl.setAttribute("aria-checked", String(appState.oppPitchView));
+  if (mode === "opponent") {
+    renderCol3Opponent();
+    return;
   }
 
   const results = (appState.standingsData && appState.standingsData.standings && appState.standingsData.standings.results) || [];
 
-  if (appState.col3Mode === "stats") {
-    titleEl.textContent = "League Totals";
-    const topFive = results.slice(0, 5);
-    areaEl.innerHTML = topFive.length
-      ? `<div class="space-y-1.5">${topFive.map((r) => `
-          <div class="flex justify-between bg-[#23262b] px-2.5 py-1.5 rounded border border-[#353941]">
-            <span class="font-semibold text-white">#${r.rank} ${escapeHtml(r.entry_name)}</span>
-            <span class="font-bold text-[#3ea6ff]">${r.total} pts</span>
-          </div>
-        `).join("")}</div>`
-      : `<div class="text-gray-400">No league rows loaded.</div>`;
-    return;
-  }
-
-  if (appState.col3Mode === "chips") {
-    titleEl.textContent = "Chips Used";
-    const chips = (appState.history && appState.history.chips) || [];
-    areaEl.innerHTML = chips.length
-      ? `<div class="space-y-1.5">${chips.map((c) => `
-          <div class="flex justify-between bg-[#23262b] px-2.5 py-1.5 rounded border border-[#353941]">
-            <span class="font-bold text-white">${escapeHtml(c.name)}</span>
-            <span class="text-gray-300">GW ${c.event}</span>
-          </div>
-        `).join("")}</div>`
-      : `<div class="text-gray-400">No chips recorded yet for this team.</div>`;
-    return;
-  }
-
-  if (appState.col3Mode === "eo") {
-    titleEl.textContent = "Top Owned Players";
-    const topOwned = ((appState.bootstrap && appState.bootstrap.elements) || [])
-      .slice()
-      .sort((a, b) => parseFloat(b.selected_by_percent || 0) - parseFloat(a.selected_by_percent || 0))
-      .slice(0, 8);
-    areaEl.innerHTML = `<div class="space-y-1.5">${topOwned.map((el) => {
-      const info = getPlayerInfo(el.id);
-      return `
-        <div class="flex justify-between bg-[#23262b] px-2.5 py-1.5 rounded border border-[#353941]">
-          <span class="font-semibold text-white flex items-center gap-1.5">
-            ${renderOfficialJerseyHtml(info.teamCode, info.isGoalkeeper, "w-4 h-4")}
-            ${escapeHtml(info.name)}
-          </span>
-          <span class="font-bold text-[#3ea6ff]">${el.selected_by_percent}%</span>
-        </div>
-      `;
-    }).join("")}</div>`;
-    return;
-  }
-
-  const oppRow = results.find((r) => String(r.entry) === String(appState.selectedOpponentId));
-  if (!oppRow) {
-    titleEl.textContent = "Select Team";
-    areaEl.innerHTML = `<div class="text-gray-300">Click on a team name or manager from your league to expand their pitch lineup and view their players.</div>`;
-    return;
-  }
-
-  const userRow = results.find((r) => String(r.entry) === String(appState.teamId));
-  const diff = userRow ? oppRow.total - userRow.total : null;
-  const diffBadge = diff === null ? "" : (diff >= 0 ? `+${diff} pts ahead` : `${diff} pts behind`);
-  const details = appState.leagueEntryDetails.get(String(oppRow.entry)) || {};
-
-  titleEl.textContent = oppRow.entry_name;
-
-  const oppPicks = enrichPicksList(appState.oppPicksData);
-
-  areaEl.innerHTML = `
-    <div class="space-y-2.5">
-      <div class="bg-[#23262b] border border-[#3d424a] rounded p-2.5 space-y-1">
-        <div class="flex items-center justify-between gap-2">
-          <span class="font-bold text-white text-sm truncate">${escapeHtml(oppRow.entry_name)}</span>
-          ${diffBadge ? `<span class="text-[11px] px-1.5 py-0.5 rounded font-bold shrink-0 ${diff >= 0 ? "bg-[#2e8b3c] text-white" : "bg-[#555960] text-gray-100"}">${diffBadge}</span>` : ""}
-        </div>
-        <div class="text-[11.5px] text-gray-300">Manager: <strong class="text-white">${escapeHtml(oppRow.player_name)}</strong></div>
-        <div class="text-[11.5px] text-gray-300">
-          Rank: <strong class="text-white">#${oppRow.rank}</strong> • GW Net: <strong class="text-[#3ea6ff]">${details.gwNet ?? oppRow.event_total}</strong> • Total: <strong class="text-white">${oppRow.total}</strong>
-          ${details.chip ? `<span class="chip-pill ml-1">${escapeHtml(details.chip)}</span>` : ""}
-        </div>
+  if (mode === "statistics") {
+    const capCounts = new Map();
+    appState.leagueEntryDetails.forEach((d) => {
+      if (d.cap && d.cap !== "-") capCounts.set(d.cap, (capCounts.get(d.cap) || 0) + 1);
+    });
+    const topCaps = [...capCounts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 6);
+    area.innerHTML = `
+      <div class="space-y-2">
+        <div class="font-bold text-white">League Captaincy &amp; Stats</div>
+        ${
+          topCaps.length
+            ? topCaps.map(([name, cnt]) => `<div class="flex justify-between py-1 border-b border-[#2c3037]"><span>${escapeHtml(name)}</span><span class="font-bold text-[#4ade80]">${cnt} managers</span></div>`).join("")
+            : `<div class="text-gray-400">No captaincy data available.</div>`
+        }
       </div>
-
-      ${appState.oppPitchView && oppPicks.length ? buildPitchHtml(oppPicks) : `
-        <div class="overflow-x-auto border border-[#3d424a] rounded">
-          <table class="dense-table">
-            <thead>
-              <tr>
-                <th class="text-left pl-2">Player</th>
-                <th class="text-left">Role</th>
-                <th class="text-right pr-2">Pts</th>
-              </tr>
-            </thead>
-            <tbody>
-              ${oppPicks.map((p) => `
-                <tr class="${p.isSub ? "bg-[#23262b] border-t border-[#4b515c]" : ""}">
-                  <td class="pl-2 font-semibold text-white">
-                    <div class="flex items-center gap-1.5">
-                      ${renderOfficialJerseyHtml(p.teamCode, p.isGoalkeeper, "w-4 h-4")}
-                      <span>${escapeHtml(p.name)}</span>
-                    </div>
-                  </td>
-                  <td class="text-gray-300 text-[11px]">${p.isCap ? "Captain" : (p.isVice ? "Vice" : (p.isSub ? "Bench" : p.pos))}</td>
-                  <td class="text-right pr-2 font-bold text-white">${p.displayPts}</td>
-                </tr>
-              `).join("")}
-            </tbody>
-          </table>
-        </div>
-      `}
-    </div>
-  `;
+    `;
+  } else if (mode === "highlights") {
+    const topScorers = [...appState.elementsById.values()]
+      .map((el) => {
+        const live = appState.livePlayersById.get(el.id);
+        const pts = typeof live?.stats?.total_points === "number" ? live.stats.total_points : (el.event_points || 0);
+        return { name: el.web_name, pts };
+      })
+      .sort((a, b) => b.pts - a.pts)
+      .slice(0, 6);
+    area.innerHTML = `
+      <div class="space-y-2">
+        <div class="font-bold text-white">GW ${appState.gw || ""} Top Scorers</div>
+        ${topScorers.map((p) => `<div class="flex justify-between py-1 border-b border-[#2c3037]"><span>${escapeHtml(p.name)}</span><span class="font-bold text-[#4ade80]">${p.pts} pts</span></div>`).join("")}
+      </div>
+    `;
+  } else if (mode === "in-play") {
+    const liveFixtures = (appState.fixtures || []).filter((f) => f.started && !f.finished);
+    area.innerHTML = `
+      <div class="space-y-2">
+        <div class="font-bold text-white">Matches In Play (${liveFixtures.length})</div>
+        ${
+          liveFixtures.length
+            ? liveFixtures.map((f) => {
+                const h = appState.teamsById.get(f.team_h)?.short_name || f.team_h;
+                const a = appState.teamsById.get(f.team_a)?.short_name || f.team_a;
+                return `<div class="flex justify-between py-1 border-b border-[#2c3037]"><span>${escapeHtml(h)} vs ${escapeHtml(a)}</span><span class="font-bold text-[#00ff87]">${f.team_h_score ?? 0} - ${f.team_a_score ?? 0}</span></div>`;
+              }).join("")
+            : `<div class="text-gray-400">No live matches in progress right now.</div>`
+        }
+      </div>
+    `;
+  } else if (mode === "league-race") {
+    const leader = results[0];
+    const me = results.find((r) => String(r.entry) === String(appState.teamId));
+    const gap = leader && me ? leader.total - me.total : 0;
+    area.innerHTML = `
+      <div class="space-y-2">
+        <div class="font-bold text-white">League Race</div>
+        <div class="flex justify-between py-1 border-b border-[#2c3037]"><span>Leader</span><span class="font-bold text-white">${leader ? escapeHtml(leader.entry_name) : "-"} (${leader?.total ?? 0})</span></div>
+        <div class="flex justify-between py-1 border-b border-[#2c3037]"><span>Your Gap to 1st</span><span class="font-bold text-[#3ea6ff]">${gap > 0 ? `-${gap} pts` : "0 pts (1st)"}</span></div>
+      </div>
+    `;
+  } else if (mode === "settings") {
+    area.innerHTML = `
+      <div class="space-y-2.5">
+        <div class="font-bold text-white">Dashboard Settings</div>
+        <div class="text-gray-300">Active Team ID: <span class="font-bold text-white">${escapeHtml(appState.teamId || "-")}</span></div>
+        <button type="button" onclick="switchToLanding()" class="px-3 py-1.5 rounded bg-[#007acc] hover:bg-[#006bb3] text-white font-bold text-xs cursor-pointer">
+          Change Team ID
+        </button>
+      </div>
+    `;
+  }
 }
 
 /* =========================================================================
-   COLUMN 4: MY FEED & FIXTURES (FROM FPL LIVE & FIXTURES ENDPOINTS)
+   COLUMN 4: MY FEED & MATCHES
    ========================================================================= */
-function renderImpactBar(imp) {
-  const absVal = Math.min(100, Math.abs(imp));
-  return `
-    <div class="imp-track" title="Selection: ${imp}%">
-      <div class="imp-fill-pos" style="width: ${absVal}%;"></div>
-      <span class="imp-label">${imp}%</span>
-    </div>
-  `;
-}
-
-function escapeHtml(str) {
-  return String(str || "")
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;");
-}
-
 function renderFeedAndMatches() {
-  const summaryEl = document.getElementById("feed-impact-summary");
-  const feedBody = document.getElementById("feed-tbody");
-  const liveContainer = document.getElementById("matches-live-list");
-  const upcomingContainer = document.getElementById("matches-upcoming-list");
+  const feedTbody = document.getElementById("feed-tbody");
+  const feedSummary = document.getElementById("feed-impact-summary");
+  const liveList = document.getElementById("matches-live-list");
+  const upcomingList = document.getElementById("matches-upcoming-list");
 
-  const activeLeague = getActiveLeagueMeta();
-  if (summaryEl) {
-    summaryEl.innerHTML = `GW <strong>${appState.gw}</strong>${activeLeague ? ` · <strong>${escapeHtml(activeLeague.name)}</strong>` : ""}`;
-  }
+  const squadIds = new Set(((appState.picksData && appState.picksData.picks) || []).map((p) => p.element));
+  const events = [];
 
-  const pickedIds = new Set(((appState.picksData && appState.picksData.picks) || []).map((p) => p.element));
-  const feedItems = [];
-
-  pickedIds.forEach((elId) => {
+  squadIds.forEach((elId) => {
     const info = getPlayerInfo(elId);
     const st = info.stats || {};
     if ((st.goals_scored || 0) > 0) {
-      feedItems.push({ time: `GW ${appState.gw}`, player: info.name, club: info.teamShort, event: `${st.goals_scored} Goal(s)`, pts: `${info.pts} pts` });
-    } else if ((st.assists || 0) > 0) {
-      feedItems.push({ time: `GW ${appState.gw}`, player: info.name, club: info.teamShort, event: `${st.assists} Assist(s)`, pts: `${info.pts} pts` });
-    } else if ((st.bonus || 0) > 0) {
-      feedItems.push({ time: `GW ${appState.gw}`, player: info.name, club: info.teamShort, event: `${st.bonus} Bonus`, pts: `${info.pts} pts` });
+      events.push({ time: `GW${appState.gw}`, player: info.name, label: `Goal (x${st.goals_scored})`, pts: st.goals_scored * 4 });
+    }
+    if ((st.assists || 0) > 0) {
+      events.push({ time: `GW${appState.gw}`, player: info.name, label: `Assist (x${st.assists})`, pts: st.assists * 3 });
+    }
+    if ((st.bonus || 0) > 0) {
+      events.push({ time: `GW${appState.gw}`, player: info.name, label: `Bonus`, pts: st.bonus });
     }
   });
 
-  if (feedBody) {
-    feedBody.innerHTML = feedItems.length
-      ? feedItems.map((ev) => `
+  if (feedSummary) {
+    feedSummary.textContent = events.length
+      ? `${events.length} key scoring/bonus actions in GW ${appState.gw}`
+      : `Live GW ${appState.gw} squad feed`;
+  }
+
+  if (feedTbody) {
+    feedTbody.innerHTML = events.length
+      ? events.slice(0, 15).map((ev) => `
           <tr>
-            <td class="pl-2 text-[11px] text-gray-300 whitespace-nowrap">${escapeHtml(ev.time)}</td>
-            <td>
-              <div class="font-bold text-white text-[12px]">${escapeHtml(ev.player)}</div>
-              <div class="text-[10.5px] text-gray-400">${escapeHtml(ev.club)}</div>
-            </td>
-            <td class="text-[11.5px] font-semibold text-gray-100">${escapeHtml(ev.event)}</td>
-            <td class="pr-2 text-right font-bold text-[#4ade80] text-[11.5px]">${escapeHtml(ev.pts)}</td>
+            <td class="pl-2 py-1 text-[11px] text-gray-400">${escapeHtml(ev.time)}</td>
+            <td class="py-1 font-semibold text-white">${escapeHtml(ev.player)}</td>
+            <td class="py-1 text-gray-300 text-[11px]">${escapeHtml(ev.label)}</td>
+            <td class="text-right pr-2 py-1 font-bold text-[#4ade80]">+${ev.pts}</td>
           </tr>
         `).join("")
-      : `<tr><td colspan="4" class="text-center py-4 text-gray-400">No goal, assist, or bonus events for your squad in GW ${appState.gw} yet.</td></tr>`;
+      : `<tr><td colspan="4" class="text-center py-4 text-gray-400">No goal, assist, or bonus events yet</td></tr>`;
   }
 
-  const liveFixtures = appState.fixtures.filter((f) => f.started || f.finished);
-  const upcomingFixtures = appState.fixtures.filter((f) => !f.started && !f.finished);
+  const liveOrDone = (appState.fixtures || []).filter((f) => f.started || f.finished);
+  const upcoming = (appState.fixtures || []).filter((f) => !f.started);
 
-  if (liveContainer) {
-    liveContainer.innerHTML = liveFixtures.length
-      ? liveFixtures.map((f) => {
-          const homeTeam = appState.teamsById.get(f.team_h);
-          const awayTeam = appState.teamsById.get(f.team_a);
-          const hName = (homeTeam && homeTeam.short_name) || f.team_h;
-          const aName = (awayTeam && awayTeam.short_name) || f.team_a;
-          const score = `${f.team_h_score ?? 0} - ${f.team_a_score ?? 0}`;
-          const statusBadge = f.finished ? "FT" : "LIVE";
-          return `
-            <div class="px-2.5 py-2 flex items-center justify-between gap-2 bg-[#2b2e33]">
-              <div class="flex items-center gap-2 min-w-0">
-                <span class="font-semibold text-white truncate">${escapeHtml(hName)}</span>
-                <span class="font-bold text-white bg-[#1b1d21] px-1.5 py-0.5 rounded text-[11px] shrink-0">${score}</span>
-                <span class="font-semibold text-white truncate">${escapeHtml(aName)}</span>
-              </div>
-              <span class="status-done-pill shrink-0">${statusBadge}</span>
-            </div>
-          `;
-        }).join("")
-      : `<div class="px-2.5 py-2 text-gray-400">No live or finished fixtures for GW ${appState.gw}.</div>`;
-  }
-
-  if (upcomingContainer) {
-    upcomingContainer.innerHTML = upcomingFixtures.length
-      ? upcomingFixtures.map((f) => {
-          const homeTeam = appState.teamsById.get(f.team_h);
-          const awayTeam = appState.teamsById.get(f.team_a);
-          const hName = (homeTeam && homeTeam.short_name) || f.team_h;
-          const aName = (awayTeam && awayTeam.short_name) || f.team_a;
-          const ko = f.kickoff_time ? new Date(f.kickoff_time).toLocaleString([], { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" }) : "TBD";
-          return `
-            <div class="px-2.5 py-2 flex items-center justify-between gap-2 hover:bg-[#353941]">
-              <div class="flex items-center gap-1.5 min-w-0 text-[12px]">
-                <span class="font-semibold text-white truncate">${escapeHtml(hName)}</span>
-                <span class="text-gray-400 font-bold text-[11px] shrink-0">vs</span>
-                <span class="font-semibold text-white truncate">${escapeHtml(aName)}</span>
-              </div>
-              <div class="text-right text-[10.5px] text-gray-300 leading-tight shrink-0">${escapeHtml(ko)}</div>
-            </div>
-          `;
-        }).join("")
-      : `<div class="px-2.5 py-2 text-gray-400">No upcoming fixtures for GW ${appState.gw}.</div>`;
-  }
-}
-
-/* =========================================================================
-   TOOLTIPS & OUTSIDE CLICK HANDLERS
-   ========================================================================= */
-function initTooltips() {
-  const tooltip = document.getElementById("floating-tooltip");
-  if (!tooltip) return;
-
-  document.addEventListener("mouseover", (e) => {
-    const target = e.target.closest("[data-tooltip]");
-    if (target) {
-      tooltip.textContent = target.getAttribute("data-tooltip");
-      tooltip.style.display = "block";
-      positionTooltip(e);
-    }
-  });
-  document.addEventListener("mousemove", (e) => {
-    if (tooltip.style.display === "block") positionTooltip(e);
-  });
-  document.addEventListener("mouseout", (e) => {
-    if (e.target.closest("[data-tooltip]")) tooltip.style.display = "none";
-  });
-
-  function positionTooltip(e) {
-    const x = Math.min(window.innerWidth - 255, e.clientX + 12);
-    const y = Math.min(window.innerHeight - 70, e.clientY + 12);
-    tooltip.style.left = `${Math.max(8, x)}px`;
-    tooltip.style.top = `${Math.max(8, y)}px`;
-  }
-}
-
-document.addEventListener("click", (e) => {
-  const menus = [
-    { btn: "standings-view-btn", menu: "standings-view-menu" },
-    { btn: "league-dropdown-btn", menu: "league-dropdown-menu" },
-    { btn: "tab-more-btn", menu: "more-dropdown-menu" }
-  ];
-  menus.forEach(({ btn, menu }) => {
-    const b = document.getElementById(btn);
-    const m = document.getElementById(menu);
-    if (m && !m.classList.contains("hidden") && !m.contains(e.target) && (!b || !b.contains(e.target))) {
-      m.classList.add("hidden");
-    }
-  });
-});
-
-function renderAllDashboardPanels() {
-  if (!appState.teamId || !appState.entry) return;
-  renderLeagueDropdownList();
-  renderStandingsTable();
-  renderActiveTeamPanel();
-  renderCol3Panel();
-  renderFeedAndMatches();
-}
-
-document.addEventListener("DOMContentLoaded", () => {
-  initSystemTheme();
-  initTooltips();
-  if (window.location.hash) {
-    try {
-      window.history.replaceState(null, "", window.location.pathname + window.location.search);
-    } catch (_) {}
-  }
-  try {
-    const rawSession = localStorage.getItem(SESSION_KEY);
-    if (rawSession) {
-      const saved = JSON.parse(rawSession);
-      if (saved && saved.teamId && /^\d+$/.test(String(saved.teamId))) {
-        loadUserByTeamId(String(saved.teamId), saved.leagueId || null);
-      }
-    }
-  } catch (_) {}
-});
-
-
-
-
-
-
-const navItems = document.querySelectorAll('.mobile-bottom-nav .nav-item');
-
-navItems.forEach((item) => {
-  item.addEventListener('click', () => {
-    navItems.forEach((link) => {
-      link.classList.remove('active');
-      link.removeAttribute('aria-current');
-    });
-
-    item.classList.add('active');
-    item.setAttribute('aria-current', 'page');
-  });
-});
-
-
-
-
-
-function toggleMobileMenu(forceOpen = null) {
-  const menu = document.getElementById("mobile-drawer-menu");
-  const btn = document.getElementById("mobile-hamburger-btn");
-  const openIcon = document.getElementById("hamburger-icon-open");
-  const closeIcon = document.getElementById("hamburger-icon-close");
-  if (!menu || !btn) return;
-
-  const isCurrentlyOpen = !menu.classList.contains("hidden");
-  const nextOpen = typeof forceOpen === "boolean" ? forceOpen : !isCurrentlyOpen;
-
-  menu.classList.toggle("hidden", !nextOpen);
-  btn.setAttribute("aria-expanded", String(nextOpen));
-  if (openIcon) openIcon.classList.toggle("hidden", nextOpen);
-  if (closeIcon) closeIcon.classList.toggle("hidden", !nextOpen);
-}
-
-function highlightCurrentPageNav() {
-  const currentFile = (window.location.pathname.split("/").pop() || "index.html").toLowerCase();
-  document.querySelectorAll(".mobile-nav-link").forEach((link) => {
-    const hrefFile = (link.getAttribute("href") || "").split("?")[0].toLowerCase();
-    const isActive = hrefFile === currentFile || (currentFile === "" && hrefFile === "index.html");
-    link.classList.toggle("active", isActive);
-    if (isActive) {
-      link.setAttribute("aria-current", "page");
-    } else {
-      link.removeAttribute("aria-current");
-    }
-  });
-}
-
-document.addEventListener("click", (e) => {
-  const menu = document.getElementById("mobile-drawer-menu");
-  const btn = document.getElementById("mobile-hamburger-btn");
-  if (menu && !menu.classList.contains("hidden")) {
-    if (!menu.contains(e.target) && (!btn || !btn.contains(e.target))) {
-      toggleMobileMenu(false);
-    }
-  }
-});
-
-document.addEventListener("DOMContentLoaded", highlightCurrentPageNav);
-
-
-
-let activePitchView = false;
-
-function toggleActivePitchView() {
-  activePitchView = !activePitchView;
-  const toggleEl = document.getElementById("active-pitch-toggle");
-  const listWrap = document.getElementById("active-squad-list-container");
-  const pitchWrap = document.getElementById("active-squad-pitch-container");
-
-  if (toggleEl) {
-    toggleEl.classList.toggle("active", activePitchView);
-    toggleEl.setAttribute("aria-checked", String(activePitchView));
-  }
-  if (listWrap) listWrap.classList.toggle("hidden", activePitchView);
-  if (pitchWrap) {
-    pitchWrap.classList.toggle("hidden", !activePitchView);
-    if (activePitchView) {
-      renderPitchIntoContainer("active-squad-pitch-container", window.currentActiveManagerPicks || []);
-    }
-  }
-}
-
-function renderPitchIntoContainer(containerId, picks = []) {
-  const el = document.getElementById(containerId);
-  if (!el) return;
-
-  const sorted = [...picks].sort((a, b) => (a.position || 99) - (b.position || 99));
-  const starters = sorted.filter((p) => (p.position || 1) <= 11);
-  const bench = sorted.filter((p) => (p.position || 1) > 11);
-
-  const lines = [1, 2, 3, 4].map((typeId) => starters.filter((p) => p.element_type === typeId));
-
-  const cardHtml = (p, isBench = false) => {
-    const badge = p.is_captain
-      ? `<span class="pitch-cap-badge">C</span>`
-      : p.is_vice_captain
-      ? `<span class="pitch-cap-badge">V</span>`
-      : "";
-    const pts = isBench ? (p.points ?? 0) : (p.points ?? 0) * (p.is_captain ? 2 : 1);
+  const fmtFix = (f) => {
+    const h = appState.teamsById.get(f.team_h)?.short_name || f.team_h;
+    const a = appState.teamsById.get(f.team_a)?.short_name || f.team_a;
+    const score = f.started
+      ? `${f.team_h_score ?? 0} - ${f.team_a_score ?? 0}`
+      : (f.kickoff_time ? new Date(f.kickoff_time).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : "TBD");
     return `
-      <div class="pitch-player-card">
-        <div class="pitch-shirt-wrap">
-          ${badge}
-          <svg width="30" height="26" viewBox="0 0 36 32" aria-hidden="true">
-            <path d="M10 4L3 9L7 15L10 12V28H26V12L29 15L33 9L26 4L22 7C20.5 8.5 15.5 8.5 14 7L10 4Z" fill="${p.shirtColor || "#dc2626"}" stroke="#111827" stroke-width="2"/>
-          </svg>
-        </div>
-        <div class="pitch-name-tag">${p.name || "Player"}</div>
-        <div class="pitch-pts-tag${isBench ? " is-sub" : ""}">${pts} pts</div>
+      <div class="px-2.5 py-1.5 flex items-center justify-between text-xs">
+        <span class="font-semibold text-gray-200">${escapeHtml(h)} vs ${escapeHtml(a)}</span>
+        <span class="font-bold ${f.started && !f.finished ? "text-[#00ff87]" : "text-gray-300"}">${escapeHtml(score)}</span>
       </div>
     `;
   };
 
-  el.innerHTML = `
-    <div class="fpl-pitch-board">
-      ${lines.map((grp) => grp.length ? `<div class="pitch-line-row">${grp.map((p) => cardHtml(p, false)).join("")}</div>` : "").join("")}
-      ${bench.length ? `
-        <div class="pitch-bench-strip">
-          <div class="pitch-bench-label">Bench</div>
-          <div class="pitch-line-row">${bench.map((p) => cardHtml(p, true)).join("")}</div>
-        </div>
-      ` : ""}
-    </div>
-  `;
+  if (liveList) {
+    liveList.innerHTML = liveOrDone.length
+      ? liveOrDone.map(fmtFix).join("")
+      : `<div class="px-2.5 py-2 text-gray-400">None</div>`;
+  }
+
+  if (upcomingList) {
+    upcomingList.innerHTML = upcoming.length
+      ? upcoming.map(fmtFix).join("")
+      : `<div class="px-2.5 py-2 text-gray-400">None</div>`;
+  }
 }
+
+/* =========================================================================
+   MASTER RENDER & BOOTSTRAP INITIALIZATION
+   ========================================================================= */
+function renderAllDashboardPanels() {
+  renderStandingsTable();
+  renderActiveTeamPanel();
+  if (appState.col3Mode === "opponent") {
+    renderCol3Opponent();
+  } else {
+    setCol3Mode(appState.col3Mode);
+  }
+  renderFeedAndMatches();
+}
+
+document.addEventListener("click", (e) => {
+  if (!e.target.closest("#league-dropdown-btn") && !e.target.closest("#league-dropdown-menu")) {
+    document.getElementById("league-dropdown-menu")?.classList.add("hidden");
+  }
+  if (!e.target.closest("#standings-view-btn") && !e.target.closest("#standings-view-menu")) {
+    document.getElementById("standings-view-menu")?.classList.add("hidden");
+  }
+  if (!e.target.closest("#tab-more-btn") && !e.target.closest("#more-dropdown-menu")) {
+    document.getElementById("more-dropdown-menu")?.classList.add("hidden");
+  }
+});
+
+document.addEventListener("DOMContentLoaded", async () => {
+  initSystemTheme();
+
+  try {
+    const saved = JSON.parse(localStorage.getItem(SESSION_KEY) || "null");
+    if (saved && saved.teamId && /^\d+$/.test(String(saved.teamId))) {
+      await loadUserByTeamId(String(saved.teamId), saved.leagueId || null);
+    } else {
+      const boot = await fetchFplJson("/bootstrap-static/");
+      appState.bootstrap = boot;
+      window.__fplBootstrapCache = boot;
+      appState.events = boot.events || [];
+      startDeadlineTicker();
+    }
+  } catch (_) {}
+});
