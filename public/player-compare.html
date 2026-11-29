@@ -1,0 +1,1018 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FPL Player Comparer</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    :root {
+      color-scheme: dark;
+    }
+
+    html,
+    body {
+      margin: 0;
+      padding: 0;
+      background-color: #111317;
+      color: #e5e7eb;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, Helvetica, Arial, sans-serif;
+    }
+
+    @keyframes fplSpin {
+      to {
+        transform: rotate(360deg);
+      }
+    }
+
+    .fpl-spinner-wrap {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 100%;
+      min-height: 150px;
+      padding: 16px;
+    }
+
+    .fpl-spinner-green {
+      width: 28px;
+      height: 28px;
+      border: 3px solid rgba(74, 222, 128, 0.22);
+      border-top-color: #22c55e;
+      border-radius: 50%;
+      animation: fplSpin 0.75s linear infinite;
+    }
+
+    .cmp-header {
+      background-color: #181a1d;
+      border-bottom: 1px solid #3d424a;
+    }
+
+    .cmp-card {
+      background-color: #181a1d;
+      border: 1px solid #3d424a;
+      border-radius: 4px;
+    }
+
+    .cmp-panel-dark {
+      background-color: #202328;
+      border: 1px solid #3d424a;
+      border-radius: 4px;
+    }
+
+    .cmp-back-btn,
+    .cmp-menu-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 6px;
+      border-radius: 4px;
+      background-color: #2b2e33;
+      color: #f3f4f6;
+      border: 1px solid #454b55;
+      text-decoration: none;
+      cursor: pointer;
+      transition: background-color 0.15s ease;
+    }
+
+    .cmp-back-btn:hover,
+    .cmp-menu-btn:hover {
+      background-color: #353941;
+    }
+
+    .mobile-nav-link.active {
+      background-color: #155785;
+      color: #ffffff;
+    }
+
+    .cmp-select-input {
+      width: 100%;
+      background-color: #14161a;
+      color: #f3f4f6;
+      border: 1px solid #454b55;
+      border-radius: 4px;
+      padding: 8px 10px;
+      font-size: 13px;
+      font-weight: 500;
+    }
+
+    .cmp-select-input:focus {
+      outline: none;
+      border-color: #3b82f6;
+    }
+
+    .player-banner-card {
+      border-radius: 4px;
+      padding: 12px 14px;
+      color: #ffffff;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+    }
+
+    .ext-link-badge {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 18px;
+      height: 18px;
+      border-radius: 3px;
+      background-color: #f3f4f6;
+      color: #111827;
+      font-size: 11px;
+      font-weight: 800;
+      text-decoration: none;
+      vertical-align: middle;
+      margin-left: 5px;
+    }
+
+    /* Comparison Bar Rows */
+    .metric-row {
+      display: grid;
+      grid-template-columns: 1fr 140px 1fr;
+      align-items: center;
+      gap: 10px;
+      padding: 10px 12px;
+      border-bottom: 1px solid #2b2e33;
+      font-size: 12.5px;
+    }
+
+    .metric-row:last-child {
+      border-bottom: none;
+    }
+
+    .metric-center-label {
+      text-align: center;
+      color: #cbd5e1;
+      font-weight: 600;
+      font-size: 12px;
+      line-height: 1.25;
+    }
+
+    .bar-track-left {
+      display: flex;
+      justify-content: flex-end;
+      align-items: center;
+      width: 100%;
+    }
+
+    .bar-track-right {
+      display: flex;
+      justify-content: flex-start;
+      align-items: center;
+      width: 100%;
+    }
+
+    .bar-fill {
+      height: 22px;
+      border-radius: 2px;
+      display: inline-flex;
+      align-items: center;
+      padding: 0 8px;
+      font-size: 11.5px;
+      font-weight: 700;
+      color: #ffffff;
+      min-width: 44px;
+      transition: width 0.2s ease;
+      white-space: nowrap;
+    }
+
+    .bar-red {
+      background-color: #991b1b;
+    }
+
+    .bar-green {
+      background-color: #15803d;
+    }
+
+    .bar-olive {
+      background-color: #716a14;
+    }
+
+    .bar-teal {
+      background-color: #0f766e;
+    }
+
+    /* Recent & Predicted Points Tables */
+    .pts-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12px;
+    }
+
+    .pts-table thead th {
+      background-color: #202328;
+      color: #e5e7eb;
+      font-weight: 700;
+      padding: 7px 6px;
+      border: 1px solid #343840;
+      text-align: center;
+      white-space: nowrap;
+    }
+
+    .pts-table tbody td {
+      padding: 5px 6px;
+      border: 1px solid #2b2e33;
+      text-align: center;
+      white-space: nowrap;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .pts-table tbody tr:nth-child(even) {
+      background-color: #1c1f24;
+    }
+
+    .pts-table tbody tr:nth-child(odd) {
+      background-color: #16181c;
+    }
+
+    /* Opponent FDR / Home-Away Cell Colors */
+    .opp-fdr-1 {
+      background-color: #1b5e20;
+      color: #ffffff;
+      font-weight: 700;
+    }
+
+    .opp-fdr-2 {
+      background-color: #0284c7;
+      color: #ffffff;
+      font-weight: 700;
+    }
+
+    .opp-fdr-3 {
+      background-color: #ffffff;
+      color: #111827;
+      font-weight: 700;
+    }
+
+    .opp-fdr-4 {
+      background-color: #b91c1c;
+      color: #ffffff;
+      font-weight: 700;
+    }
+
+    .opp-fdr-5 {
+      background-color: #111317;
+      color: #f87171;
+      font-weight: 700;
+    }
+
+    .mins-good {
+      background-color: #15803d;
+      color: #ffffff;
+      font-weight: 700;
+    }
+
+    .mins-mid {
+      background-color: #b45309;
+      color: #ffffff;
+      font-weight: 700;
+    }
+
+    .mins-none {
+      background-color: #374151;
+      color: #d1d5db;
+      font-weight: 600;
+    }
+
+    .pts-hi {
+      background-color: #166534;
+      color: #ffffff;
+      font-weight: 700;
+    }
+
+    .pts-lo {
+      background-color: #374151;
+      color: #e5e7eb;
+      font-weight: 600;
+    }
+
+    .pp-pill {
+      background-color: #15803d;
+      color: #ffffff;
+      font-weight: 700;
+    }
+
+    /* Automatic System Light Mode */
+    @media (prefers-color-scheme: light) {
+      :root,
+      html,
+      body {
+        color-scheme: light;
+        background-color: #f3f5f8;
+        color: #111827;
+      }
+
+      .cmp-header,
+      .cmp-card {
+        background-color: #ffffff;
+        border-color: #d1d5db;
+        color: #111827;
+      }
+
+      .cmp-panel-dark {
+        background-color: #eef1f5;
+        border-color: #d1d5db;
+      }
+
+      .cmp-back-btn,
+      .cmp-menu-btn {
+        background-color: #eef1f5;
+        color: #111827;
+        border-color: #d1d5db;
+      }
+
+      .cmp-back-btn:hover,
+      .cmp-menu-btn:hover {
+        background-color: #e5e7eb;
+      }
+
+      #mobile-drawer-menu {
+        background-color: #ffffff;
+        border-color: #d1d5db;
+      }
+
+      .mobile-nav-link {
+        color: #111827;
+      }
+
+      .mobile-nav-link:hover {
+        background-color: #f1f5f9;
+      }
+
+      .mobile-nav-link.active {
+        background-color: #dbeafe;
+        color: #0f172a;
+      }
+
+      .cmp-select-input {
+        background-color: #ffffff;
+        color: #111827;
+        border-color: #cbd5e1;
+      }
+
+      .metric-row {
+        border-bottom-color: #e5e7eb;
+      }
+
+      .metric-center-label {
+        color: #374151;
+      }
+
+      .pts-table thead th {
+        background-color: #eef1f5;
+        color: #111827;
+        border-color: #d1d5db;
+      }
+
+      .pts-table tbody td {
+        border-color: #e5e7eb;
+      }
+
+      .pts-table tbody tr:nth-child(even) {
+        background-color: #f8fafc;
+      }
+
+      .pts-table tbody tr:nth-child(odd) {
+        background-color: #ffffff;
+      }
+
+      .opp-fdr-3 {
+        background-color: #f1f5f9;
+        color: #111827;
+      }
+    }
+  </style>
+</head>
+<body>
+  <header class="cmp-header px-4 py-3 flex items-center justify-between gap-3">
+    <div class="flex items-center gap-3 min-w-0">
+      <a
+        href="index.html"
+        aria-label="Back to Dashboard"
+        title="Back to Dashboard"
+        class="cmp-back-btn shrink-0"
+      >
+        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M19 12H5" />
+          <path d="M12 19l-7-7 7-7" />
+        </svg>
+      </a>
+
+      <div class="min-w-0">
+        <h1 class="text-lg sm:text-xl font-extrabold tracking-tight truncate">FPL Player Comparer</h1>
+        <p class="text-xs opacity-80 leading-snug">
+          Compare FPL players in detail across key metrics, recent gameweeks, and predicted points.
+        </p>
+      </div>
+    </div>
+
+    <!-- Top Mobile Hamburger Menu -->
+    <div class="relative flex items-center md:hidden shrink-0">
+      <button
+        id="mobile-hamburger-btn"
+        type="button"
+        aria-label="Open navigation menu"
+        aria-expanded="false"
+        aria-controls="mobile-drawer-menu"
+        onclick="toggleMobileMenu()"
+        class="cmp-menu-btn"
+      >
+        <svg id="hamburger-icon-open" class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <line x1="3" y1="6" x2="21" y2="6" />
+          <line x1="3" y1="12" x2="21" y2="12" />
+          <line x1="3" y1="18" x2="21" y2="18" />
+        </svg>
+        <svg id="hamburger-icon-close" class="hidden w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <line x1="18" y1="6" x2="6" y2="18" />
+          <line x1="6" y1="6" x2="18" y2="18" />
+        </svg>
+      </button>
+
+      <nav
+        id="mobile-drawer-menu"
+        aria-label="Mobile navigation"
+        class="hidden absolute right-0 top-full mt-2 w-48 rounded-md bg-[#181a1d] border border-[#3d424a] shadow-xl py-1.5 z-50"
+      >
+        <a href="index.html" data-page="home" class="mobile-nav-link flex items-center gap-2.5 px-3.5 py-2 text-xs font-semibold text-gray-200 hover:bg-[#2b2e33]">
+          <span>Home</span>
+        </a>
+        <a href="fdr.html" data-page="fdr" class="mobile-nav-link flex items-center gap-2.5 px-3.5 py-2 text-xs font-semibold text-gray-200 hover:bg-[#2b2e33]">
+          <span>FDR Matrix</span>
+        </a>
+        <a href="prices.html" data-page="prices" class="mobile-nav-link flex items-center gap-2.5 px-3.5 py-2 text-xs font-semibold text-gray-200 hover:bg-[#2b2e33]">
+          <span>Price Changes</span>
+        </a>
+        <a href="player-compare.html" data-page="compare" class="mobile-nav-link flex items-center gap-2.5 px-3.5 py-2 text-xs font-semibold text-gray-200 hover:bg-[#2b2e33]">
+          <span>Player Compare</span>
+        </a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="max-w-7xl mx-auto p-3 sm:p-4 space-y-4">
+    <!-- Player Selectors -->
+    <section class="cmp-panel-dark p-3.5">
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div>
+          <label for="player1-input" class="block text-xs font-bold mb-1.5 opacity-90">Player 1</label>
+          <input
+            id="player1-input"
+            list="fpl-players-datalist"
+            type="text"
+            placeholder="Select a player..."
+            onchange="onPlayerInputChange(1, this.value)"
+            oninput="onPlayerInputChange(1, this.value)"
+            class="cmp-select-input"
+          />
+        </div>
+
+        <div>
+          <label for="player2-input" class="block text-xs font-bold mb-1.5 opacity-90">Player 2</label>
+          <input
+            id="player2-input"
+            list="fpl-players-datalist"
+            type="text"
+            placeholder="Select a player..."
+            onchange="onPlayerInputChange(2, this.value)"
+            oninput="onPlayerInputChange(2, this.value)"
+            class="cmp-select-input"
+          />
+        </div>
+      </div>
+      <datalist id="fpl-players-datalist"></datalist>
+    </section>
+
+    <!-- Main Comparison Content -->
+    <div id="compare-content">
+      <div class="fpl-spinner-wrap" role="status" aria-label="In progress">
+        <div class="fpl-spinner-green"></div>
+      </div>
+    </div>
+  </main>
+
+  <script>
+    const API_BASE = "/api";
+
+    const TEAM_ACCENT = {
+      1: "#dc2626",  // Arsenal
+      2: "#7c2d12",  // Aston Villa
+      3: "#b91c1c",  // Bournemouth
+      4: "#991b1b",  // Brentford
+      5: "#1d4ed8",  // Brighton
+      6: "#1e40af",  // Chelsea
+      7: "#1e3a8a",  // Crystal Palace
+      8: "#1d4ed8",  // Everton
+      9: "#374151",  // Fulham
+      10: "#1d4ed8", // Ipswich
+      11: "#1e3a8a", // Leicester
+      12: "#b91c1c", // Liverpool
+      13: "#38bdf8", // Man City
+      14: "#dc2626", // Man Utd
+      15: "#1f2937", // Newcastle
+      16: "#991b1b", // Nott'm Forest
+      17: "#b91c1c", // Southampton
+      18: "#374151", // Spurs
+      19: "#7f1d1d", // West Ham
+      20: "#b45309"  // Wolves
+    };
+
+    const compareState = {
+      bootstrap: null,
+      fixtures: [],
+      players: [],
+      byId: new Map(),
+      byLabel: new Map(),
+      summaryCache: new Map(),
+      p1Id: null,
+      p2Id: null
+    };
+
+    function escapeHtml(str) {
+      return String(str || "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    async function fetchApiJson(path) {
+      const clean = path.startsWith("/") ? path : `/${path}`;
+      const res = await fetch(`${API_BASE}${clean}`, { headers: { Accept: "application/json" } });
+      if (!res.ok) throw new Error(`API ${res.status} on ${clean}`);
+      return res.json();
+    }
+
+    function toggleMobileMenu(forceOpen = null) {
+      const menu = document.getElementById("mobile-drawer-menu");
+      const btn = document.getElementById("mobile-hamburger-btn");
+      const openIcon = document.getElementById("hamburger-icon-open");
+      const closeIcon = document.getElementById("hamburger-icon-close");
+      if (!menu || !btn) return;
+
+      const isOpen = !menu.classList.contains("hidden");
+      const nextOpen = typeof forceOpen === "boolean" ? forceOpen : !isOpen;
+      menu.classList.toggle("hidden", !nextOpen);
+      btn.setAttribute("aria-expanded", String(nextOpen));
+      if (openIcon) openIcon.classList.toggle("hidden", nextOpen);
+      if (closeIcon) closeIcon.classList.toggle("hidden", !nextOpen);
+    }
+
+    function highlightCurrentPageNav() {
+      const currentFile = (window.location.pathname.split("/").pop() || "player-compare.html").toLowerCase();
+      document.querySelectorAll(".mobile-nav-link").forEach((link) => {
+        const hrefFile = (link.getAttribute("href") || "").toLowerCase();
+        const isActive = hrefFile === currentFile;
+        link.classList.toggle("active", isActive);
+        if (isActive) link.setAttribute("aria-current", "page");
+        else link.removeAttribute("aria-current");
+      });
+    }
+
+    document.addEventListener("click", (e) => {
+      const menu = document.getElementById("mobile-drawer-menu");
+      const btn = document.getElementById("mobile-hamburger-btn");
+      if (menu && !menu.classList.contains("hidden") && !menu.contains(e.target) && (!btn || !btn.contains(e.target))) {
+        toggleMobileMenu(false);
+      }
+    });
+
+    function formatShortPlayerName(el) {
+      const first = (el.first_name || "").trim();
+      const web = (el.web_name || "").trim();
+      if (!first) return web;
+      const parts = web.split(" ");
+      const surname = parts.length > 1 ? parts[parts.length - 1] : web;
+      return `${first.charAt(0).toUpperCase()}.${surname}`;
+    }
+
+    function getAvailabilityLabel(el) {
+      if (el.status === "a") return { text: "Available ✓", ok: true };
+      if (el.status === "d") return { text: "Doubtful", ok: false };
+      if (el.status === "i") return { text: "Injured", ok: false };
+      if (el.status === "s") return { text: "Suspended", ok: false };
+      if (el.status === "u") return { text: "Unavailable", ok: false };
+      return { text: "Unknown", ok: false };
+    }
+
+    function getChanceOfPlaying(el) {
+      const posObj = compareState.bootstrap?.element_types?.find((p) => p.id === el.element_type);
+      const isGk = posObj?.singular_name_short === "GKP";
+      if (el.status === "u" || el.status === "s") return { text: "0%", ok: false };
+      if (typeof el.chance_of_playing_next_round === "number") {
+        return { text: `${el.chance_of_playing_next_round}% ✓`, ok: el.chance_of_playing_next_round >= 75 };
+      }
+      return { text: isGk ? "100% ✓" : "100% ✓", ok: true };
+    }
+
+    function estimatePredictedPoints(el, upcomingFdr = 3) {
+      const ppg = parseFloat(el.points_per_game || "0") || 0;
+      const form = parseFloat(el.form || "0") || 0;
+      const epNext = parseFloat(el.ep_next || "0") || 0;
+      if (el.status === "u" || el.status === "s" || el.chance_of_playing_next_round === 0) {
+        return 0;
+      }
+      const fdrFactor = 1 + (3 - upcomingFdr) * 0.06;
+      const base = epNext > 0 ? epNext : (ppg * 0.55 + form * 0.45) * fdrFactor;
+      return Number(Math.max(0, base).toFixed(1));
+    }
+
+    function formatKickoffDate(isoStr) {
+      if (!isoStr) return "--/--/--";
+      const d = new Date(isoStr);
+      if (Number.isNaN(d.getTime())) return "--/--/--";
+      const dd = String(d.getDate()).padStart(2, "0");
+      const mm = String(d.getMonth() + 1).padStart(2, "0");
+      const yy = String(d.getFullYear()).slice(-2);
+      return `${dd}/${mm}/${yy}`;
+    }
+
+    function getFdrCellClass(difficulty) {
+      const d = Number(difficulty || 3);
+      if (d <= 1) return "opp-fdr-1";
+      if (d === 2) return "opp-fdr-2";
+      if (d === 3) return "opp-fdr-3";
+      if (d === 4) return "opp-fdr-4";
+      return "opp-fdr-5";
+    }
+
+    async function loadPlayerSummary(playerId) {
+      if (compareState.summaryCache.has(playerId)) {
+        return compareState.summaryCache.get(playerId);
+      }
+      try {
+        const data = await fetchApiJson(`/element-summary/${playerId}/`);
+        compareState.summaryCache.set(playerId, data);
+        return data;
+      } catch (_) {
+        const fallback = { history: [], fixtures: [] };
+        compareState.summaryCache.set(playerId, fallback);
+        return fallback;
+      }
+    }
+
+    function buildRowsForPlayer(player, summary) {
+      const teamsById = new Map((compareState.bootstrap?.teams || []).map((t) => [t.id, t]));
+      const history = Array.isArray(summary?.history) ? summary.history : [];
+      const fixtures = Array.isArray(summary?.fixtures) ? summary.fixtures : [];
+
+      const pastRows = history.slice(-10).map((h) => {
+        const oppTeam = teamsById.get(h.opponent_team) || {};
+        const oppShort = h.was_home
+          ? (oppTeam.short_name || "OPP").toUpperCase()
+          : (oppTeam.short_name || "opp").toLowerCase();
+        const haLabel = h.was_home ? "(H)" : "(A)";
+        const mins = Number(h.minutes || 0);
+        const pts = Number(h.total_points || 0);
+        const pp = estimatePredictedPoints(player, Number(h.difficulty || 3));
+
+        return {
+          dateStr: formatKickoffDate(h.kickoff_time),
+          gw: h.round,
+          oppText: `${oppShort} ${haLabel}`,
+          oppClass: getFdrCellClass(h.difficulty),
+          mins,
+          pts,
+          pp,
+          isUpcoming: false
+        };
+      });
+
+      // Fallback upcoming fixtures from bootstrap/fixtures if summary fixtures are empty
+      const upcomingSource = fixtures.length
+        ? fixtures.slice(0, 6)
+        : (compareState.fixtures || [])
+            .filter((f) => !f.finished && (f.team_h === player.teamId || f.team_a === player.teamId))
+            .slice(0, 6)
+            .map((f) => {
+              const isHome = f.team_h === player.teamId;
+              return {
+                event: f.event,
+                kickoff_time: f.kickoff_time,
+                is_home: isHome,
+                opponent: isHome ? f.team_a : f.team_h,
+                difficulty: isHome ? f.team_h_difficulty : f.team_a_difficulty
+              };
+            });
+
+      const futureRows = upcomingSource.map((fx) => {
+        const isHome = Boolean(fx.is_home);
+        const oppId = fx.opponent ?? (isHome ? fx.team_a : fx.team_h);
+        const oppTeam = teamsById.get(oppId) || {};
+        const diff = Number(fx.difficulty || (isHome ? fx.team_h_difficulty : fx.team_a_difficulty) || 3);
+        const oppShort = isHome
+          ? (oppTeam.short_name || "OPP").toUpperCase()
+          : (oppTeam.short_name || "opp").toLowerCase();
+        const haLabel = isHome ? "(H)" : "(A)";
+        const pp = estimatePredictedPoints(player, diff);
+
+        return {
+          dateStr: formatKickoffDate(fx.kickoff_time),
+          gw: fx.event,
+          oppText: `${oppShort} ${haLabel}`,
+          oppClass: getFdrCellClass(diff),
+          mins: null,
+          pts: null,
+          pp,
+          isUpcoming: true
+        };
+      });
+
+      return [...pastRows, ...futureRows];
+    }
+
+    function renderMetricBarRow(label, v1, v2, fmt1, fmt2, color1, color2) {
+      const maxVal = Math.max(Math.abs(v1), Math.abs(v2), 0.001);
+      const pct1 = Math.max(18, Math.min(100, Math.round((Math.abs(v1) / maxVal) * 100)));
+      const pct2 = Math.max(18, Math.min(100, Math.round((Math.abs(v2) / maxVal) * 100)));
+
+      return `
+        <div class="metric-row">
+          <div class="bar-track-left">
+            <span class="bar-fill ${color1}" style="width:${pct1}%">${escapeHtml(fmt1)}</span>
+          </div>
+          <div class="metric-center-label">${escapeHtml(label)}</div>
+          <div class="bar-track-right">
+            <span class="bar-fill ${color2}" style="width:${pct2}%">${escapeHtml(fmt2)}</span>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderPointsTable(player, rows) {
+      const shortName = formatShortPlayerName(player);
+      const accent = TEAM_ACCENT[player.teamId] || "#1f2937";
+
+      const bodyHtml = rows.length
+        ? rows
+            .map((r) => {
+              let minsCell = `<td class="mins-none">-</td>`;
+              if (!r.isUpcoming && typeof r.mins === "number") {
+                const minsCls = r.mins >= 60 ? "mins-good" : r.mins > 0 ? "mins-mid" : "mins-none";
+                minsCell = `<td class="${minsCls}">${r.mins}</td>`;
+              }
+
+              const ptsCell =
+                !r.isUpcoming && typeof r.pts === "number"
+                  ? `<td class="${r.pts >= 6 ? "pts-hi" : "pts-lo"}">${r.pts}</td>`
+                  : `<td class="mins-none">-</td>`;
+
+              return `
+                <tr>
+                  <td>${escapeHtml(r.dateStr)}</td>
+                  <td>${escapeHtml(String(r.gw ?? "-"))}</td>
+                  <td class="${r.oppClass}">${escapeHtml(r.oppText)}</td>
+                  ${minsCell}
+                  ${ptsCell}
+                  <td class="pp-pill">${Number(r.pp).toFixed(1)}</td>
+                </tr>
+              `;
+            })
+            .join("")
+        : `<tr><td colspan="6" class="py-4 opacity-75">No gameweek history or fixtures available.</td></tr>`;
+
+      return `
+        <div class="cmp-card p-3 space-y-2.5">
+          <div class="flex justify-center">
+            <span
+              class="inline-flex items-center px-3 py-1 rounded text-xs sm:text-sm font-extrabold text-white"
+              style="background-color:${accent}"
+            >
+              ${escapeHtml(shortName)}, ${escapeHtml(player.clubShort)}, ${escapeHtml(player.posShort)}
+              <a
+                href="https://fantasy.premierleague.com/player/${player.id}/"
+                target="_blank"
+                rel="noopener noreferrer"
+                class="ext-link-badge"
+                title="Open official FPL player page"
+              >&#8599;</a>
+            </span>
+          </div>
+
+          <div class="overflow-x-auto">
+            <table class="pts-table">
+              <thead>
+                <tr>
+                  <th>Date</th>
+                  <th>GW</th>
+                  <th>Opponent</th>
+                  <th>Mins</th>
+                  <th>Pts</th>
+                  <th>PP</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${bodyHtml}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      `;
+    }
+
+    async function renderComparison() {
+      const container = document.getElementById("compare-content");
+      if (!container) return;
+
+      const p1 = compareState.byId.get(compareState.p1Id);
+      const p2 = compareState.byId.get(compareState.p2Id);
+      if (!p1 || !p2) return;
+
+      container.innerHTML = `
+        <div class="fpl-spinner-wrap" role="status" aria-label="In progress">
+          <div class="fpl-spinner-green"></div>
+        </div>
+      `;
+
+      const [sum1, sum2] = await Promise.all([loadPlayerSummary(p1.id), loadPlayerSummary(p2.id)]);
+      const rows1 = buildRowsForPlayer(p1, sum1);
+      const rows2 = buildRowsForPlayer(p2, sum2);
+
+      const accent1 = TEAM_ACCENT[p1.teamId] || "#991b1b";
+      const accent2 = TEAM_ACCENT[p2.teamId] || "#701a75";
+      const avail1 = getAvailabilityLabel(p1);
+      const avail2 = getAvailabilityLabel(p2);
+      const chance1 = getChanceOfPlaying(p1);
+      const chance2 = getChanceOfPlaying(p2);
+
+      container.innerHTML = `
+        <!-- Top Player Banners & Metric Comparison Bars -->
+        <section class="cmp-card overflow-hidden">
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-3 p-3 border-b border-[#2b2e33]">
+            <div class="player-banner-card text-center" style="background-color:${accent1}">
+              <div class="text-base sm:text-lg font-extrabold leading-snug">
+                ${escapeHtml(p1.fullName)}
+                <a
+                  href="https://fantasy.premierleague.com/player/${p1.id}/"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  class="ext-link-badge"
+                  title="Open official FPL player page"
+                >&#8599;</a>
+              </div>
+              <div class="text-xs font-medium opacity-95 mt-0.5">
+                ${escapeHtml(p1.clubName)} · ${escapeHtml(p1.posShort)} · £${p1.costM.toFixed(1)}m
+              </div>
+            </div>
+
+            <div class="player-banner-card text-center" style="background-color:${accent2}">
+              <div class="text-base sm:text-lg font-extrabold leading-snug">
+                ${escapeHtml(p2.fullName)}
+                <a
+                  href="https://fantasy.premierleague.com/player/${p2.id}/"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  class="ext-link-badge"
+                  title="Open official FPL player page"
+                >&#8599;</a>
+              </div>
+              <div class="text-xs font-medium opacity-95 mt-0.5">
+                ${escapeHtml(p2.clubName)} · ${escapeHtml(p2.posShort)} · £${p2.costM.toFixed(1)}m
+              </div>
+            </div>
+          </div>
+
+          <div>
+            ${renderMetricBarRow("Cost (£m)", p1.costM, p2.costM, p1.costM.toFixed(1), p2.costM.toFixed(1), "bar-red", "bar-red")}
+            ${renderMetricBarRow("Points so far", p1.totalPoints, p2.totalPoints, String(p1.totalPoints), String(p2.totalPoints), "bar-green", "bar-green")}
+            ${renderMetricBarRow("Selected by", p1.selectedByPct, p2.selectedByPct, `${p1.selectedByPct.toFixed(1)}%`, `${p2.selectedByPct.toFixed(1)}%`, "bar-olive", "bar-olive")}
+            ${renderMetricBarRow("Transfers in this GW", p1.transfersInGw, p2.transfersInGw, String(p1.transfersInGw), String(p2.transfersInGw), "bar-teal", "bar-teal")}
+            ${renderMetricBarRow("Transfers out this GW", p1.transfersOutGw, p2.transfersOutGw, String(p1.transfersOutGw), String(p2.transfersOutGw), "bar-red", "bar-red")}
+
+            <div class="metric-row">
+              <div class="text-right font-semibold">${escapeHtml(avail1.text)}</div>
+              <div class="metric-center-label">Official availability</div>
+              <div class="text-left font-semibold">${escapeHtml(avail2.text)}</div>
+            </div>
+
+            <div class="metric-row">
+              <div class="text-right text-xs opacity-85">${escapeHtml(p1.news || "—")}</div>
+              <div class="metric-center-label">News</div>
+              <div class="text-left text-xs opacity-85">${escapeHtml(p2.news || "—")}</div>
+            </div>
+
+            <div class="metric-row">
+              <div class="text-right font-semibold">${escapeHtml(chance1.text)}</div>
+              <div class="metric-center-label">Official chance of playing</div>
+              <div class="text-left font-semibold">${escapeHtml(chance2.text)}</div>
+            </div>
+          </div>
+        </section>
+
+        <!-- Recent & Predicted FPL Points -->
+        <section class="cmp-card p-3.5 space-y-3">
+          <div class="text-center space-y-1">
+            <h2 class="text-base sm:text-lg font-extrabold">Recent &amp; Predicted FPL Points</h2>
+            <p class="text-xs opacity-80">
+              Predicted points (PP) assume the player appears, while unavailable players' baseline is 0.0.
+            </p>
+          </div>
+
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+            ${renderPointsTable(p1, rows1)}
+            ${renderPointsTable(p2, rows2)}
+          </div>
+        </section>
+      `;
+    }
+
+    function onPlayerInputChange(slot, rawValue) {
+      const trimmed = (rawValue || "").trim();
+      const match = compareState.byLabel.get(trimmed.toLowerCase());
+      if (!match) return;
+
+      if (slot === 1) compareState.p1Id = match.id;
+      if (slot === 2) compareState.p2Id = match.id;
+      renderComparison();
+    }
+
+    document.addEventListener("DOMContentLoaded", async () => {
+      highlightCurrentPageNav();
+
+      try {
+        const [boot, fixtures] = await Promise.all([
+          fetchApiJson("/bootstrap-static/"),
+          fetchApiJson("/fixtures/").catch(() => [])
+        ]);
+
+        compareState.bootstrap = boot;
+        compareState.fixtures = Array.isArray(fixtures) ? fixtures : [];
+
+        const teamsById = new Map((boot.teams || []).map((t) => [t.id, t]));
+        const posById = new Map((boot.element_types || []).map((p) => [p.id, p]));
+
+        compareState.players = (boot.elements || [])
+          .map((el) => {
+            const team = teamsById.get(el.team) || {};
+            const posObj = posById.get(el.element_type) || {};
+            const posShort = posObj.singular_name_short || "MID";
+            const fullName = `${el.first_name || ""} ${el.second_name || ""}`.trim() || el.web_name || "";
+            const label = `${fullName} (${team.short_name || ""}, ${posShort})`;
+
+            return {
+              id: el.id,
+              webName: el.web_name || "",
+              fullName,
+              firstName: el.first_name || "",
+              label,
+              teamId: el.team,
+              clubName: team.name || "",
+              clubShort: team.short_name || "",
+              posShort,
+              costM: Number(((el.now_cost || 0) / 10).toFixed(1)),
+              totalPoints: Number(el.total_points || 0),
+              selectedByPct: parseFloat(el.selected_by_percent || "0") || 0,
+              transfersInGw: Number(el.transfers_in_event || 0),
+              transfersOutGw: Number(el.transfers_out_event || 0),
+              status: el.status || "a",
+              news: (el.news || "").trim(),
+              chance_of_playing_next_round: el.chance_of_playing_next_round,
+              points_per_game: el.points_per_game,
+              form: el.form,
+              ep_next: el.ep_next
+            };
+          })
+          .sort((a, b) => b.totalPoints - a.totalPoints);
+
+        const datalist = document.getElementById("fpl-players-datalist");
+        if (datalist) {
+          datalist.innerHTML = compareState.players
+            .map((p) => `<option value="${escapeHtml(p.label)}"></option>`)
+            .join("");
+        }
+
+        compareState.players.forEach((p) => {
+          compareState.byId.set(p.id, p);
+          compareState.byLabel.set(p.label.toLowerCase(), p);
+          compareState.byLabel.set(p.webName.toLowerCase(), p);
+        });
+
+        // Default to Bruno Fernandes and Nicolas Jackson if present, else top two scorers
+        const default1 =
+          compareState.players.find((p) => p.webName.toLowerCase().includes("fernandes")) ||
+          compareState.players[0];
+        const default2 =
+          compareState.players.find((p) => p.webName.toLowerCase().includes("jackson")) ||
+          compareState.players[1];
+
+        if (default1) {
+          compareState.p1Id = default1.id;
+          const i1 = document.getElementById("player1-input");
+          if (i1) i1.value = default1.label;
+        }
+        if (default2) {
+          compareState.p2Id = default2.id;
+          const i2 = document.getElementById("player2-input");
+          if (i2) i2.value = default2.label;
+        }
+
+        await renderComparison();
+      } catch (err) {
+        console.error(err);
+        const container = document.getElementById("compare-content");
+        if (container) {
+          container.innerHTML = `<div class="cmp-card p-6 text-center text-red-400 text-xs">${escapeHtml(err.message)}</div>`;
+        }
+      }
+    });
+  </script>
+</body>
+</html>
