@@ -3,13 +3,15 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#0b1512" />
   <title>FPL Gameweek - Live Fantasy Premier League Dashboard</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Barlow+Condensed:wght@600;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="styles.css" />
   <link rel="stylesheet" href="nav.css" />
+  <link rel="stylesheet" href="landing.css" />
 </head>
 <body>
   <div id="shared-fpl-nav"></div>
@@ -20,136 +22,103 @@
     <span id="toast-text"></span>
   </div>
 
-  <!-- VIEW 1: LANDING / LOGIN SCREEN -->
-  <section id="landing-view" class="hero-landing flex flex-col justify-between">
-    <div class="crowd-bokeh"></div>
-    <svg class="hero-diagonal-shapes" viewBox="0 0 440 280" fill="none" xmlns="http://www.w3.org/2000/svg">
-      <polygon points="180,280 440,40 440,280" fill="#FFFFFF" />
-      <polygon points="80,280 340,20 385,20 125,280" fill="#FFFFFF" />
-      <polygon points="20,280 260,40 282,40 42,280" fill="#FFFFFF" />
-    </svg>
+  <!-- VIEW 1: LANDING / LOGIN SCREEN (replaces the old <section id="landing-view"> block) -->
+  <section id="landing-view" class="lp-root">
+    <div class="lp-flag" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+    <div class="lp-pitch" aria-hidden="true">
+      <svg viewBox="0 0 400 520"><rect x="10" y="10" width="380" height="500"/><line x1="10" y1="260" x2="390" y2="260"/><circle cx="200" cy="260" r="60"/><rect x="100" y="10" width="200" height="90"/><rect x="100" y="420" width="200" height="90"/></svg>
+    </div>
 
-    <header class="relative z-10 px-6 sm:px-12 pt-5 flex items-center justify-between">
-      <div class="fpl-logo-box" onclick="focusTeamIdInput()">
-        <svg class="fpl-logo-ball" viewBox="0 0 80 40" fill="none" xmlns="http://www.w3.org/2000/svg">
-          <path d="M8 40C8 22.3269 22.3269 8 40 8C57.6731 8 72 22.3269 72 40H8Z" fill="#FFFFFF" stroke="#111111" stroke-width="3"/>
-          <polygon points="40,18 32,24 35,34 45,34 48,24" fill="#FF9D00" stroke="#111111" stroke-width="2"/>
-          <polygon points="21,23 15,31 20,39 28,36 27,27" fill="#FF9D00" stroke="#111111" stroke-width="2"/>
-          <polygon points="59,23 65,31 60,39 52,36 53,27" fill="#FF9D00" stroke="#111111" stroke-width="2"/>
-          <line x1="40" y1="8" x2="40" y2="18" stroke="#111111" stroke-width="2"/>
-          <line x1="27" y1="27" x2="32" y2="24" stroke="#111111" stroke-width="2"/>
-          <line x1="53" y1="27" x2="48" y2="24" stroke="#111111" stroke-width="2"/>
-        </svg>
-        <div class="fpl-logo-banner">FPL GAMEWEEK</div>
-      </div>
-    </header>
+    <nav class="lp-nav" aria-label="Main">
+      <a class="lp-brand" id="lp-logo" href="#top"><span class="lp-mark">K</span>KOPALA FPL GAMEWEEK</a>
+      <div class="lp-links"><a href="#features">Features</a><a href="#top" id="lp-nav-cta">Load my team</a></div>
+    </nav>
 
-    <main class="relative z-10 flex-1 max-w-7xl w-full mx-auto px-6 sm:px-12 grid grid-cols-1 lg:grid-cols-12 items-center gap-6 py-6">
-      <div class="lg:col-span-5 z-20">
-        <h1 class="text-white font-extrabold text-4xl sm:text-5xl xl:text-[56px] leading-[1.08] tracking-tight drop-shadow-[0_2px_6px_rgba(0,0,0,0.28)]">
-          THE COMPLETE<br />
-          FPL DASHBOARD
-        </h1>
-        <p class="mt-4 text-white/90 text-sm sm:text-base font-medium max-w-md drop-shadow">
-          Enter your numeric FPL Team ID to load your live squad, manager profile, mini-leagues, and gameweek feed.
-        </p>
+    <main class="lp-hero" id="top">
+      <div>
+        <h1>Your mini-league, live from kick-off to the final whistle.</h1>
+        <p class="lead">Follow every point as it lands. See your squad, your rivals' squads and who is really gaining ground, all from one public Team ID.</p>
+        <ul class="lp-facts">
+          <li><svg viewBox="0 0 24 24"><path d="M5 12l5 5 9-10"/></svg>Live points, rank and bonus as matches play out</li>
+          <li><svg viewBox="0 0 24 24"><path d="M5 12l5 5 9-10"/></svg>Compare your team with any rival in your league</li>
+          <li><svg viewBox="0 0 24 24"><path d="M5 12l5 5 9-10"/></svg>No password and no sign-up. Public FPL data only</li>
+        </ul>
       </div>
 
-      <div class="lg:col-span-4 flex justify-center items-end self-end pointer-events-none select-none -mb-6">
-        <svg class="w-64 sm:w-80 lg:w-96 h-auto drop-shadow-[0_10px_22px_rgba(0,0,0,0.45)]" viewBox="0 0 360 410" fill="none" xmlns="http://www.w3.org/2000/svg">
-          <defs>
-            <linearGradient id="skinGrad" x1="0" y1="0" x2="1" y2="1">
-              <stop offset="0%" stop-color="#4a4a4a"/>
-              <stop offset="55%" stop-color="#2a2a2a"/>
-              <stop offset="100%" stop-color="#141414"/>
-            </linearGradient>
-            <linearGradient id="jerseyBody" x1="0" y1="0" x2="1" y2="0">
-              <stop offset="0%" stop-color="#5d5d5d"/>
-              <stop offset="50%" stop-color="#7c7c7c"/>
-              <stop offset="100%" stop-color="#474747"/>
-            </linearGradient>
-          </defs>
-          <path d="M165 65C162 45 182 32 204 35C225 38 236 54 233 74C231 85 225 94 221 98L174 96C169 88 167 77 165 65Z" fill="#181818"/>
-          <path d="M174 72C174 56 187 47 202 49C217 51 226 62 224 79C222 96 213 112 199 113C185 114 174 98 174 72Z" fill="url(#skinGrad)"/>
-          <ellipse cx="203" cy="92" rx="8" ry="9" fill="#0f0f0f"/>
-          <path d="M197 87H209" stroke="#e5e5e5" stroke-width="2.2" stroke-linecap="round"/>
-          <path d="M184 109L180 138L216 140L212 110Z" fill="#232323"/>
-          <path d="M126 168L72 228L94 248L142 196Z" fill="#222222"/>
-          <path d="M248 178L278 275L250 284L226 205Z" fill="#262626"/>
-          <path d="M122 152C145 136 175 132 198 133C222 134 246 142 260 162L248 315L134 312L122 152Z" fill="url(#jerseyBody)"/>
-          <path d="M122 152L96 196L126 218L145 178Z" fill="#f2f2f2"/>
-          <path d="M242 150L268 206L238 218L224 172Z" fill="#ededed"/>
-          <path d="M174 134C186 148 206 148 218 135" stroke="#ffffff" stroke-width="5" stroke-linecap="round"/>
-          <path d="M112 172L134 150M118 178L140 156" stroke="#2a2a2a" stroke-width="2.5"/>
-          <path d="M252 172L232 150M246 178L226 156" stroke="#2a2a2a" stroke-width="2.5"/>
-          <path d="M214 176H228V190C228 196 221 200 221 200C221 200 214 196 214 190V176Z" fill="#d9d9d9" stroke="#222" stroke-width="1.5"/>
-          <text x="190" y="232" text-anchor="middle" fill="#ffffff" font-family="Inter, sans-serif" font-weight="800" font-size="22" letter-spacing="0.5" transform="rotate(-4 190 232)">Emirates</text>
-          <text x="190" y="254" text-anchor="middle" fill="#f3f3f3" font-family="Inter, sans-serif" font-weight="700" font-size="15" letter-spacing="1" transform="rotate(-4 190 254)">FLY BETTER</text>
-          <path d="M134 312L248 315L258 408H198L192 365L182 408H124L134 312Z" fill="#f4f4f4"/>
-          <path d="M134 312L248 315" stroke="#222222" stroke-width="4"/>
-        </svg>
-      </div>
+      <div class="lp-card">
+        <h2>Load your team</h2>
+        <p class="lp-sub">Enter your FPL Team ID, or search by team name.</p>
 
-      <div class="lg:col-span-3 z-20 flex flex-col gap-5">
-        <div>
-          <label for="team-id-input" class="block text-[#1c283d] font-bold text-lg mb-1.5">Your Team Id</label>
-          <div class="flex items-stretch gap-2.5">
-            <input
-              id="team-id-input"
-              type="text"
-              inputmode="numeric"
-              placeholder="e.g. 123456"
-              value=""
-              onkeydown="if(event.key==='Enter') handleTeamIdSubmit()"
-              class="w-40 sm:w-44 bg-white text-gray-800 placeholder-gray-400 text-xs font-semibold px-3.5 py-3 rounded border-2 border-[#3b82f6] focus:outline-none shadow-sm"
-            />
-            <button
-              id="login-go-btn"
-              type="button"
-              onclick="handleTeamIdSubmit()"
-              class="bg-[#1c2e4e] hover:bg-[#14223b] disabled:opacity-60 text-white font-bold text-xs px-4 py-2 rounded leading-tight tracking-wide shadow transition cursor-pointer uppercase"
-            >
-              LETS<br />GO
-            </button>
-          </div>
-          <p id="login-error-msg" class="mt-1.5 text-xs font-semibold text-[#111317] bg-white/85 px-2 py-1 rounded hidden"></p>
+        <div class="lp-seg" role="tablist" aria-label="Find your team by">
+          <button type="button" role="tab" id="lp-tab-id" aria-selected="true" aria-controls="lp-id-form">Team ID</button>
+          <button type="button" role="tab" id="lp-tab-name" aria-selected="false" aria-controls="lp-name-form">Team name</button>
         </div>
 
-        <div>
-          <label for="team-name-input" class="block text-[#1c283d] font-bold text-lg mb-1.5">Or Your Team Name</label>
-          <div class="flex items-stretch gap-2.5">
-            <input
-              id="team-name-input"
-              type="text"
-              placeholder="TEAM NAME"
-              onkeydown="if(event.key==='Enter') handleTeamNameSubmit()"
-              class="w-40 sm:w-44 bg-white text-gray-800 placeholder-gray-400 text-xs font-semibold px-3.5 py-3 rounded border border-gray-300 focus:border-[#3b82f6] focus:outline-none shadow-sm"
-            />
-            <button
-              type="button"
-              onclick="handleTeamNameSubmit()"
-              class="bg-[#1c2e4e] hover:bg-[#14223b] text-white font-bold text-xs px-4 py-3 rounded tracking-wide shadow transition cursor-pointer uppercase"
-            >
-              SEARCH
-            </button>
+        <form id="lp-id-form" class="lp-field" novalidate role="tabpanel" aria-labelledby="lp-tab-id">
+          <label for="team-id-input">Team ID</label>
+          <div class="lp-row">
+            <div class="lp-input">
+              <input id="team-id-input" type="text" inputmode="numeric" autocomplete="off" placeholder="e.g. 123456" maxlength="90" aria-describedby="team-id-error" />
+              <svg class="lp-state ok" viewBox="0 0 24 24"><path d="M5 12l5 5 9-10"/></svg>
+              <svg class="lp-state bad" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>
+            </div>
+            <button id="login-go-btn" class="lp-btn" type="submit"><span class="lp-btn-label">Load team</span></button>
           </div>
-          <p class="mt-1 text-[11px] text-[#1c283d]/90 font-medium">
-            enter your Team ID above or a Team ID in the search box.
-          </p>
-        </div>
+          <p id="team-id-error" class="lp-err" role="alert"></p>
+          <label class="lp-remember"><input type="checkbox" id="lp-remember" checked /> Remember my Team ID on this device</label>
+        </form>
+
+        <form id="lp-name-form" class="lp-field" novalidate hidden role="tabpanel" aria-labelledby="lp-tab-name">
+          <label for="team-name-input">Team name</label>
+          <div class="lp-row">
+            <div class="lp-input">
+              <input id="team-name-input" type="text" autocomplete="off" placeholder="e.g. Copperbelt FC" maxlength="50" aria-describedby="team-name-error" />
+              <svg class="lp-state ok" viewBox="0 0 24 24"><path d="M5 12l5 5 9-10"/></svg>
+              <svg class="lp-state bad" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>
+            </div>
+            <button id="name-go-btn" class="lp-btn" type="submit">Search</button>
+          </div>
+          <p id="team-name-error" class="lp-err" role="alert"></p>
+          <p class="lp-hint">Names can be shared by several managers. The Team ID is always exact.</p>
+        </form>
+
+        <p id="login-error-msg" class="lp-server-error hidden" role="alert"></p>
+
+        <details class="lp-help">
+          <summary>Where do I find my Team ID?</summary>
+          <ol>
+            <li>Open the official FPL site and sign in.</li>
+            <li>Go to the <b>Points</b> tab.</li>
+            <li>Copy the number in the address bar: <code>/entry/<b>123456</b>/event/…</code></li>
+          </ol>
+          <p class="lp-hint" style="margin-top:8px">You can also paste the whole link. We pick out the ID for you.</p>
+        </details>
       </div>
     </main>
+
+    <section class="lp-section" id="features">
+      <h2>Everything you check on match day, in one screen</h2>
+      <p>Pick a feature to see how it looks in the app.</p>
+      <div class="lp-show">
+        <div class="lp-tabs" id="lp-tabs" role="tablist" aria-label="Features"></div>
+        <figure class="lp-frame">
+          <div class="lp-bar" aria-hidden="true"><i></i><i></i><i></i></div>
+          <div id="lp-shot-wrap" role="tabpanel"></div>
+        </figure>
+      </div>
+    </section>
+
+    <footer class="lp-foot">
+      Kopala FPL Gameweek is an independent fan tool. It is not affiliated with, endorsed by or connected to the Premier League or Fantasy Premier League. It reads only public FPL data.
+    </footer>
+
+    <dialog id="lp-lightbox" aria-label="Screenshot preview"><img alt="" /></dialog>
   </section>
 
   <!-- VIEW 2: MAIN 4-COLUMN LIVE FPL DASHBOARD -->
   <section id="dashboard-view" class="hidden min-h-screen flex flex-col bg-[#181a1d]">
     <header class="bg-[#111317] border-b border-[#2c3037] px-3 py-2 flex items-center justify-between gap-2">
       <div class="flex items-center gap-2.5 min-w-0">
-        
-
-         
-        </div>
-
         <div class="fpl-logo-box cursor-pointer" onclick="switchToLanding()" title="Switch team / Back to login">
           <div class="fpl-logo-banner-sm">KOPALA FPL GAMEWEEK</div>
         </div>
@@ -495,6 +464,7 @@
   </section>
 
   <script src="app.js"></script>
-            <script src="nav.js" defer></script>
+  <script src="landing.js"></script>
+  <script src="nav.js" defer></script>
 </body>
 </html>
