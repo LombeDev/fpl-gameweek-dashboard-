@@ -578,3 +578,39 @@ body {
     display: none;
   }
 }
+
+
+   .mobile-nav-link.active {
+  background-color: #155785;
+  color: #ffffff;
+}
+
+@media (prefers-color-scheme: light) {
+  #mobile-hamburger-btn {
+    background-color: #eef1f5;
+    color: #111827;
+    border-color: #d1d5db;
+  }
+
+  #mobile-hamburger-btn:hover {
+    background-color: #e5e7eb;
+  }
+
+  #mobile-drawer-menu {
+    background-color: #ffffff;
+    border-color: #d1d5db;
+  }
+
+  .mobile-nav-link {
+    color: #111827;
+  }
+
+  .mobile-nav-link:hover {
+    background-color: #f1f5f9;
+  }
+
+  .mobile-nav-link.active {
+    background-color: #dbeafe;
+    color: #0f172a;
+  }
+}
