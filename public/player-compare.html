@@ -85,20 +85,94 @@
       color: #ffffff;
     }
 
-    .cmp-select-input {
+    /* Searchable Dropdown Combobox */
+    .combo-wrap {
+      position: relative;
       width: 100%;
+    }
+
+    .combo-input-row {
+      display: flex;
+      align-items: center;
       background-color: #14161a;
-      color: #f3f4f6;
       border: 1px solid #454b55;
       border-radius: 4px;
+      overflow: hidden;
+    }
+
+    .combo-input-row:focus-within {
+      border-color: #3b82f6;
+    }
+
+    .combo-input {
+      flex: 1;
+      min-width: 0;
+      background: transparent;
+      color: #f3f4f6;
+      border: none;
       padding: 8px 10px;
       font-size: 13px;
       font-weight: 500;
     }
 
-    .cmp-select-input:focus {
+    .combo-input:focus {
       outline: none;
-      border-color: #3b82f6;
+    }
+
+    .combo-btn {
+      background: transparent;
+      color: #9ca3af;
+      border: none;
+      padding: 8px 10px;
+      cursor: pointer;
+      font-size: 11px;
+      line-height: 1;
+    }
+
+    .combo-btn:hover {
+      color: #ffffff;
+      background-color: #252930;
+    }
+
+    .combo-dropdown {
+      position: absolute;
+      left: 0;
+      right: 0;
+      top: calc(100% + 4px);
+      max-height: 260px;
+      overflow-y: auto;
+      background-color: #1b1e24;
+      border: 1px solid #454b55;
+      border-radius: 4px;
+      box-shadow: 0 14px 28px rgba(0, 0, 0, 0.55);
+      z-index: 60;
+    }
+
+    .combo-option {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 7px 10px;
+      font-size: 12.5px;
+      cursor: pointer;
+      border-bottom: 1px solid #262a32;
+    }
+
+    .combo-option:last-child {
+      border-bottom: none;
+    }
+
+    .combo-option:hover,
+    .combo-option.active {
+      background-color: #263449;
+      color: #ffffff;
+    }
+
+    .combo-option.selected {
+      background-color: #155785;
+      color: #ffffff;
+      font-weight: 700;
     }
 
     .player-banner-card {
@@ -127,10 +201,10 @@
     /* Comparison Bar Rows */
     .metric-row {
       display: grid;
-      grid-template-columns: 1fr 140px 1fr;
+      grid-template-columns: 1fr 150px 1fr;
       align-items: center;
       gap: 10px;
-      padding: 10px 12px;
+      padding: 9px 12px;
       border-bottom: 1px solid #2b2e33;
       font-size: 12.5px;
     }
@@ -170,7 +244,7 @@
       font-size: 11.5px;
       font-weight: 700;
       color: #ffffff;
-      min-width: 44px;
+      min-width: 46px;
       transition: width 0.2s ease;
       white-space: nowrap;
     }
@@ -189,6 +263,10 @@
 
     .bar-teal {
       background-color: #0f766e;
+    }
+
+    .bar-blue {
+      background-color: #1d4ed8;
     }
 
     /* Recent & Predicted Points Tables */
@@ -343,10 +421,33 @@
         color: #0f172a;
       }
 
-      .cmp-select-input {
+      .combo-input-row {
         background-color: #ffffff;
-        color: #111827;
         border-color: #cbd5e1;
+      }
+
+      .combo-input {
+        color: #111827;
+      }
+
+      .combo-dropdown {
+        background-color: #ffffff;
+        border-color: #cbd5e1;
+      }
+
+      .combo-option {
+        border-bottom-color: #e5e7eb;
+        color: #111827;
+      }
+
+      .combo-option:hover,
+      .combo-option.active {
+        background-color: #eff6ff;
+      }
+
+      .combo-option.selected {
+        background-color: #dbeafe;
+        color: #0f172a;
       }
 
       .metric-row {
@@ -400,7 +501,7 @@
       <div class="min-w-0">
         <h1 class="text-lg sm:text-xl font-extrabold tracking-tight truncate">FPL Player Comparer</h1>
         <p class="text-xs opacity-80 leading-snug">
-          Compare FPL players in detail across key metrics, recent gameweeks, and predicted points.
+          Type a player's name or pick from the dropdown to compare live FPL stats, xG/xA, and recent/upcoming fixtures.
         </p>
       </div>
     </div>
@@ -449,36 +550,61 @@
   </header>
 
   <main class="max-w-7xl mx-auto p-3 sm:p-4 space-y-4">
-    <!-- Player Selectors -->
+    <!-- Searchable Dropdown Player Selectors -->
     <section class="cmp-panel-dark p-3.5">
       <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-        <div>
+        <!-- Player 1 -->
+        <div class="combo-wrap" id="combo-wrap-1">
           <label for="player1-input" class="block text-xs font-bold mb-1.5 opacity-90">Player 1</label>
-          <input
-            id="player1-input"
-            list="fpl-players-datalist"
-            type="text"
-            placeholder="Select a player..."
-            onchange="onPlayerInputChange(1, this.value)"
-            oninput="onPlayerInputChange(1, this.value)"
-            class="cmp-select-input"
-          />
+          <div class="combo-input-row">
+            <input
+              id="player1-input"
+              type="text"
+              autocomplete="off"
+              placeholder="Type name or click arrow to select..."
+              onfocus="openPlayerDropdown(1)"
+              oninput="handleComboType(1, this.value)"
+              onkeydown="handleComboKeydown(event, 1)"
+              class="combo-input"
+            />
+            <button
+              type="button"
+              aria-label="Toggle Player 1 dropdown"
+              onclick="togglePlayerDropdown(1)"
+              class="combo-btn"
+            >▼</button>
+          </div>
+          <div id="player1-dropdown" class="combo-dropdown hidden"></div>
         </div>
 
-        <div>
+        <!-- Player 2 -->
+        <div class="combo-wrap" id="combo-wrap-2">
           <label for="player2-input" class="block text-xs font-bold mb-1.5 opacity-90">Player 2</label>
-          <input
-            id="player2-input"
-            list="fpl-players-datalist"
-            type="text"
-            placeholder="Select a player..."
-            onchange="onPlayerInputChange(2, this.value)"
-            oninput="onPlayerInputChange(2, this.value)"
-            class="cmp-select-input"
-          />
+          <div class="combo-input-row">
+            <input
+              id="player2-input"
+              type="text"
+              autocomplete="off"
+              placeholder="Type name or click arrow to select..."
+              onfocus="openPlayerDropdown(2)"
+              oninput="handleComboType(2, this.value)"
+              onkeydown="handleComboKeydown(event, 2)"
+              class="combo-input"
+            />
+            <button
+              type="button"
+              aria-label="Toggle Player 2 dropdown"
+              onclick="togglePlayerDropdown(2)"
+              class="combo-btn"
+            >▼</button>
+          </div>
+          <div id="player2-dropdown" class="combo-dropdown hidden"></div>
         </div>
       </div>
-      <datalist id="fpl-players-datalist"></datalist>
+
+      <div id="compare-data-status" class="mt-2.5 text-[11px] opacity-75">
+        Loading official FPL data...
+      </div>
     </section>
 
     <!-- Main Comparison Content -->
@@ -491,28 +617,29 @@
 
   <script>
     const API_BASE = "/api";
+    const DIRECT_FPL_BASE = "https://fantasy.premierleague.com/api";
 
     const TEAM_ACCENT = {
-      1: "#dc2626",  // Arsenal
-      2: "#7c2d12",  // Aston Villa
-      3: "#b91c1c",  // Bournemouth
-      4: "#991b1b",  // Brentford
-      5: "#1d4ed8",  // Brighton
-      6: "#1e40af",  // Chelsea
-      7: "#1e3a8a",  // Crystal Palace
-      8: "#1d4ed8",  // Everton
-      9: "#374151",  // Fulham
-      10: "#1d4ed8", // Ipswich
-      11: "#1e3a8a", // Leicester
-      12: "#b91c1c", // Liverpool
-      13: "#38bdf8", // Man City
-      14: "#dc2626", // Man Utd
-      15: "#1f2937", // Newcastle
-      16: "#991b1b", // Nott'm Forest
-      17: "#b91c1c", // Southampton
-      18: "#374151", // Spurs
-      19: "#7f1d1d", // West Ham
-      20: "#b45309"  // Wolves
+      1: "#dc2626",
+      2: "#7c2d12",
+      3: "#b91c1c",
+      4: "#991b1b",
+      5: "#1d4ed8",
+      6: "#1e40af",
+      7: "#1e3a8a",
+      8: "#1d4ed8",
+      9: "#374151",
+      10: "#1d4ed8",
+      11: "#1e3a8a",
+      12: "#b91c1c",
+      13: "#0284c7",
+      14: "#dc2626",
+      15: "#1f2937",
+      16: "#991b1b",
+      17: "#b91c1c",
+      18: "#374151",
+      19: "#7f1d1d",
+      20: "#b45309"
     };
 
     const compareState = {
@@ -520,10 +647,11 @@
       fixtures: [],
       players: [],
       byId: new Map(),
-      byLabel: new Map(),
       summaryCache: new Map(),
       p1Id: null,
-      p2Id: null
+      p2Id: null,
+      activeIndex: { 1: 0, 2: 0 },
+      dataSourceLabel: "FPL API"
     };
 
     function escapeHtml(str) {
@@ -534,11 +662,16 @@
         .replace(/"/g, "&quot;");
     }
 
-    async function fetchApiJson(path) {
+    async function fetchFplJson(path) {
       const clean = path.startsWith("/") ? path : `/${path}`;
-      const res = await fetch(`${API_BASE}${clean}`, { headers: { Accept: "application/json" } });
-      if (!res.ok) throw new Error(`API ${res.status} on ${clean}`);
-      return res.json();
+      try {
+        const res = await fetch(`${API_BASE}${clean}`, { headers: { Accept: "application/json" } });
+        if (res.ok) return res.json();
+      } catch (_) {}
+
+      const directRes = await fetch(`${DIRECT_FPL_BASE}${clean}`, { headers: { Accept: "application/json" } });
+      if (!directRes.ok) throw new Error(`FPL API ${directRes.status} on ${clean}`);
+      return directRes.json();
     }
 
     function toggleMobileMenu(forceOpen = null) {
@@ -567,17 +700,173 @@
       });
     }
 
+    /* -----------------------------------------------------------------------
+       SEARCHABLE DROPDOWN COMBOBOX (TYPE ANY NAME OR PICK FROM LIST)
+       ----------------------------------------------------------------------- */
+    function getFilteredPlayers(query) {
+      const q = (query || "").trim().toLowerCase();
+      if (!q) return compareState.players.slice(0, 80);
+
+      const terms = q.split(/\s+/).filter(Boolean);
+      return compareState.players
+        .filter((p) => {
+          const hay = `${p.fullName} ${p.webName} ${p.clubName} ${p.clubShort} ${p.posShort}`.toLowerCase();
+          return terms.every((t) => hay.includes(t));
+        })
+        .slice(0, 80);
+    }
+
+    function renderDropdownOptions(slot) {
+      const input = document.getElementById(`player${slot}-input`);
+      const dropdown = document.getElementById(`player${slot}-dropdown`);
+      if (!input || !dropdown) return;
+
+      const currentSelectedId = slot === 1 ? compareState.p1Id : compareState.p2Id;
+      const matches = getFilteredPlayers(input.value);
+
+      if (!matches.length) {
+        dropdown.innerHTML = `<div class="p-2.5 text-xs opacity-75">No matching players found. Try another name or club.</div>`;
+        return;
+      }
+
+      const hi = Math.min(compareState.activeIndex[slot] || 0, matches.length - 1);
+      compareState.activeIndex[slot] = hi;
+
+      dropdown.innerHTML = matches
+        .map((p, idx) => {
+          const isSel = p.id === currentSelectedId;
+          const isAct = idx === hi;
+          return `
+            <div
+              class="combo-option ${isSel ? "selected" : ""} ${isAct ? "active" : ""}"
+              onmousedown="event.preventDefault(); selectPlayerOption(${slot}, ${p.id})"
+            >
+              <div class="min-w-0">
+                <span class="font-bold">${escapeHtml(p.fullName)}</span>
+                <span class="text-[11px] opacity-80 ml-1">${escapeHtml(p.clubShort)} · ${escapeHtml(p.posShort)}</span>
+              </div>
+              <div class="text-[11px] font-bold shrink-0">
+                £${p.costM.toFixed(1)}m · ${p.totalPoints} pts
+              </div>
+            </div>
+          `;
+        })
+        .join("");
+    }
+
+    function openPlayerDropdown(slot) {
+      const otherSlot = slot === 1 ? 2 : 1;
+      const otherDd = document.getElementById(`player${otherSlot}-dropdown`);
+      if (otherDd) otherDd.classList.add("hidden");
+
+      const dd = document.getElementById(`player${slot}-dropdown`);
+      if (!dd) return;
+      compareState.activeIndex[slot] = 0;
+      renderDropdownOptions(slot);
+      dd.classList.remove("hidden");
+    }
+
+    function closePlayerDropdown(slot) {
+      const dd = document.getElementById(`player${slot}-dropdown`);
+      if (dd) dd.classList.add("hidden");
+    }
+
+    function togglePlayerDropdown(slot) {
+      const dd = document.getElementById(`player${slot}-dropdown`);
+      if (!dd) return;
+      if (dd.classList.contains("hidden")) {
+        openPlayerDropdown(slot);
+        document.getElementById(`player${slot}-input`)?.focus();
+      } else {
+        closePlayerDropdown(slot);
+      }
+    }
+
+    function handleComboType(slot, rawValue) {
+      compareState.activeIndex[slot] = 0;
+      openPlayerDropdown(slot);
+
+      const q = (rawValue || "").trim().toLowerCase();
+      if (!q) return;
+
+      // Auto-select if user typed an exact full label or exact unique name match
+      const exact = compareState.players.find(
+        (p) => p.label.toLowerCase() === q || p.fullName.toLowerCase() === q || p.webName.toLowerCase() === q
+      );
+      if (exact) {
+        if (slot === 1 && compareState.p1Id !== exact.id) {
+          compareState.p1Id = exact.id;
+          renderComparison();
+        } else if (slot === 2 && compareState.p2Id !== exact.id) {
+          compareState.p2Id = exact.id;
+          renderComparison();
+        }
+      }
+    }
+
+    function handleComboKeydown(event, slot) {
+      const dd = document.getElementById(`player${slot}-dropdown`);
+      const matches = getFilteredPlayers(event.target.value);
+      if (!matches.length) return;
+
+      if (event.key === "ArrowDown") {
+        event.preventDefault();
+        openPlayerDropdown(slot);
+        compareState.activeIndex[slot] = ((compareState.activeIndex[slot] || 0) + 1) % matches.length;
+        renderDropdownOptions(slot);
+      } else if (event.key === "ArrowUp") {
+        event.preventDefault();
+        openPlayerDropdown(slot);
+        compareState.activeIndex[slot] = ((compareState.activeIndex[slot] || 0) - 1 + matches.length) % matches.length;
+        renderDropdownOptions(slot);
+      } else if (event.key === "Enter") {
+        event.preventDefault();
+        const chosen = matches[compareState.activeIndex[slot] || 0];
+        if (chosen) {
+          selectPlayerOption(slot, chosen.id);
+        }
+      } else if (event.key === "Escape") {
+        closePlayerDropdown(slot);
+      } else if (dd && dd.classList.contains("hidden")) {
+        openPlayerDropdown(slot);
+      }
+    }
+
+    function selectPlayerOption(slot, playerId) {
+      const player = compareState.byId.get(playerId);
+      if (!player) return;
+
+      const input = document.getElementById(`player${slot}-input`);
+      if (input) input.value = player.label;
+
+      if (slot === 1) compareState.p1Id = player.id;
+      if (slot === 2) compareState.p2Id = player.id;
+
+      closePlayerDropdown(slot);
+      renderComparison();
+    }
+
     document.addEventListener("click", (e) => {
       const menu = document.getElementById("mobile-drawer-menu");
       const btn = document.getElementById("mobile-hamburger-btn");
       if (menu && !menu.classList.contains("hidden") && !menu.contains(e.target) && (!btn || !btn.contains(e.target))) {
         toggleMobileMenu(false);
       }
+
+      [1, 2].forEach((slot) => {
+        const wrap = document.getElementById(`combo-wrap-${slot}`);
+        if (wrap && !wrap.contains(e.target)) {
+          closePlayerDropdown(slot);
+        }
+      });
     });
 
+    /* -----------------------------------------------------------------------
+       FPL STATS, PREDICTED POINTS & MATCH HISTORY
+       ----------------------------------------------------------------------- */
     function formatShortPlayerName(el) {
-      const first = (el.first_name || "").trim();
-      const web = (el.web_name || "").trim();
+      const first = (el.firstName || "").trim();
+      const web = (el.webName || "").trim();
       if (!first) return web;
       const parts = web.split(" ");
       const surname = parts.length > 1 ? parts[parts.length - 1] : web;
@@ -585,31 +874,29 @@
     }
 
     function getAvailabilityLabel(el) {
-      if (el.status === "a") return { text: "Available ✓", ok: true };
-      if (el.status === "d") return { text: "Doubtful", ok: false };
-      if (el.status === "i") return { text: "Injured", ok: false };
-      if (el.status === "s") return { text: "Suspended", ok: false };
-      if (el.status === "u") return { text: "Unavailable", ok: false };
-      return { text: "Unknown", ok: false };
+      if (el.status === "a") return "Available ✓";
+      if (el.status === "d") return "Doubtful";
+      if (el.status === "i") return "Injured";
+      if (el.status === "s") return "Suspended";
+      if (el.status === "u") return "Unavailable";
+      return "Unknown";
     }
 
     function getChanceOfPlaying(el) {
-      const posObj = compareState.bootstrap?.element_types?.find((p) => p.id === el.element_type);
-      const isGk = posObj?.singular_name_short === "GKP";
-      if (el.status === "u" || el.status === "s") return { text: "0%", ok: false };
+      if (el.status === "u" || el.status === "s") return "0%";
       if (typeof el.chance_of_playing_next_round === "number") {
-        return { text: `${el.chance_of_playing_next_round}% ✓`, ok: el.chance_of_playing_next_round >= 75 };
+        return `${el.chance_of_playing_next_round}% ✓`;
       }
-      return { text: isGk ? "100% ✓" : "100% ✓", ok: true };
+      return "100% ✓";
     }
 
     function estimatePredictedPoints(el, upcomingFdr = 3) {
-      const ppg = parseFloat(el.points_per_game || "0") || 0;
-      const form = parseFloat(el.form || "0") || 0;
-      const epNext = parseFloat(el.ep_next || "0") || 0;
       if (el.status === "u" || el.status === "s" || el.chance_of_playing_next_round === 0) {
         return 0;
       }
+      const ppg = parseFloat(el.points_per_game || "0") || 0;
+      const form = parseFloat(el.form || "0") || 0;
+      const epNext = parseFloat(el.ep_next || "0") || 0;
       const fdrFactor = 1 + (3 - upcomingFdr) * 0.06;
       const base = epNext > 0 ? epNext : (ppg * 0.55 + form * 0.45) * fdrFactor;
       return Number(Math.max(0, base).toFixed(1));
@@ -639,7 +926,7 @@
         return compareState.summaryCache.get(playerId);
       }
       try {
-        const data = await fetchApiJson(`/element-summary/${playerId}/`);
+        const data = await fetchFplJson(`/element-summary/${playerId}/`);
         compareState.summaryCache.set(playerId, data);
         return data;
       } catch (_) {
@@ -676,7 +963,6 @@
         };
       });
 
-      // Fallback upcoming fixtures from bootstrap/fixtures if summary fixtures are empty
       const upcomingSource = fixtures.length
         ? fixtures.slice(0, 6)
         : (compareState.fixtures || [])
@@ -876,11 +1162,14 @@
             ${renderMetricBarRow("Selected by", p1.selectedByPct, p2.selectedByPct, `${p1.selectedByPct.toFixed(1)}%`, `${p2.selectedByPct.toFixed(1)}%`, "bar-olive", "bar-olive")}
             ${renderMetricBarRow("Transfers in this GW", p1.transfersInGw, p2.transfersInGw, String(p1.transfersInGw), String(p2.transfersInGw), "bar-teal", "bar-teal")}
             ${renderMetricBarRow("Transfers out this GW", p1.transfersOutGw, p2.transfersOutGw, String(p1.transfersOutGw), String(p2.transfersOutGw), "bar-red", "bar-red")}
+            ${renderMetricBarRow("Expected Goals (xG)", p1.xg, p2.xg, p1.xg.toFixed(2), p2.xg.toFixed(2), "bar-blue", "bar-blue")}
+            ${renderMetricBarRow("Expected Assists (xA)", p1.xa, p2.xa, p1.xa.toFixed(2), p2.xa.toFixed(2), "bar-teal", "bar-teal")}
+            ${renderMetricBarRow("ICT Index", p1.ict, p2.ict, p1.ict.toFixed(1), p2.ict.toFixed(1), "bar-green", "bar-green")}
 
             <div class="metric-row">
-              <div class="text-right font-semibold">${escapeHtml(avail1.text)}</div>
+              <div class="text-right font-semibold">${escapeHtml(avail1)}</div>
               <div class="metric-center-label">Official availability</div>
-              <div class="text-left font-semibold">${escapeHtml(avail2.text)}</div>
+              <div class="text-left font-semibold">${escapeHtml(avail2)}</div>
             </div>
 
             <div class="metric-row">
@@ -890,9 +1179,9 @@
             </div>
 
             <div class="metric-row">
-              <div class="text-right font-semibold">${escapeHtml(chance1.text)}</div>
+              <div class="text-right font-semibold">${escapeHtml(chance1)}</div>
               <div class="metric-center-label">Official chance of playing</div>
-              <div class="text-left font-semibold">${escapeHtml(chance2.text)}</div>
+              <div class="text-left font-semibold">${escapeHtml(chance2)}</div>
             </div>
           </div>
         </section>
@@ -914,23 +1203,13 @@
       `;
     }
 
-    function onPlayerInputChange(slot, rawValue) {
-      const trimmed = (rawValue || "").trim();
-      const match = compareState.byLabel.get(trimmed.toLowerCase());
-      if (!match) return;
-
-      if (slot === 1) compareState.p1Id = match.id;
-      if (slot === 2) compareState.p2Id = match.id;
-      renderComparison();
-    }
-
     document.addEventListener("DOMContentLoaded", async () => {
       highlightCurrentPageNav();
 
       try {
         const [boot, fixtures] = await Promise.all([
-          fetchApiJson("/bootstrap-static/"),
-          fetchApiJson("/fixtures/").catch(() => [])
+          fetchFplJson("/bootstrap-static/"),
+          fetchFplJson("/fixtures/").catch(() => [])
         ]);
 
         compareState.bootstrap = boot;
@@ -962,6 +1241,9 @@
               selectedByPct: parseFloat(el.selected_by_percent || "0") || 0,
               transfersInGw: Number(el.transfers_in_event || 0),
               transfersOutGw: Number(el.transfers_out_event || 0),
+              xg: parseFloat(el.expected_goals || "0") || 0,
+              xa: parseFloat(el.expected_assists || "0") || 0,
+              ict: parseFloat(el.ict_index || "0") || 0,
               status: el.status || "a",
               news: (el.news || "").trim(),
               chance_of_playing_next_round: el.chance_of_playing_next_round,
@@ -972,20 +1254,15 @@
           })
           .sort((a, b) => b.totalPoints - a.totalPoints);
 
-        const datalist = document.getElementById("fpl-players-datalist");
-        if (datalist) {
-          datalist.innerHTML = compareState.players
-            .map((p) => `<option value="${escapeHtml(p.label)}"></option>`)
-            .join("");
-        }
-
         compareState.players.forEach((p) => {
           compareState.byId.set(p.id, p);
-          compareState.byLabel.set(p.label.toLowerCase(), p);
-          compareState.byLabel.set(p.webName.toLowerCase(), p);
         });
 
-        // Default to Bruno Fernandes and Nicolas Jackson if present, else top two scorers
+        const statusEl = document.getElementById("compare-data-status");
+        if (statusEl) {
+          statusEl.textContent = `Loaded ${compareState.players.length} FPL players from official FPL API (${compareState.fixtures.length} season fixtures).`;
+        }
+
         const default1 =
           compareState.players.find((p) => p.webName.toLowerCase().includes("fernandes")) ||
           compareState.players[0];
@@ -1007,6 +1284,10 @@
         await renderComparison();
       } catch (err) {
         console.error(err);
+        const statusEl = document.getElementById("compare-data-status");
+        if (statusEl) {
+          statusEl.textContent = `Could not reach FPL API directly (${err.message}). Ensure /api proxy or CORS access is configured.`;
+        }
         const container = document.getElementById("compare-content");
         if (container) {
           container.innerHTML = `<div class="cmp-card p-6 text-center text-red-400 text-xs">${escapeHtml(err.message)}</div>`;
