@@ -6,7 +6,7 @@
   const GROUPS = [
     {
       id: "form",
-      
+      label: "FPL Form",
       items: [
         { label: "Your Team / Gameweek", href: "index.html", page: "team" },
         { label: "Player Compare", href: "player-compare.html", page: "compare" }
@@ -48,7 +48,7 @@
     </svg>
   `;
 
-  let nextDeadline = null; // { gw: number, timeMs: number, localStr: string }
+  let nextDeadline = null;
   let countdownInterval = null;
 
   function getCurrentPageKey() {
@@ -93,19 +93,17 @@
 
     return {
       text: parts.join(" "),
-      urgent: diffMs < 6 * 3600 * 1000 // under 6 hours
+      urgent: diffMs < 6 * 3600 * 1000
     };
   }
 
   function updateCountdownDom() {
     const desktopBadge = document.getElementById("fpl-nav-gw-badge");
     const desktopTimer = document.getElementById("fpl-nav-gw-timer");
-    const mobileTimer = document.getElementById("fpl-mobile-gw-timer");
     const wrap = document.getElementById("fpl-nav-gw-box");
 
     if (!nextDeadline) {
       if (desktopTimer) desktopTimer.textContent = "Syncing...";
-      if (mobileTimer) mobileTimer.textContent = "GW --";
       return;
     }
 
@@ -118,10 +116,7 @@
       desktopTimer.classList.toggle("is-urgent", urgent);
     }
     if (wrap) {
-      wrap.title = `GW${nextDeadline.gw} : ${nextDeadline.localStr}`;
-    }
-    if (mobileTimer) {
-      mobileTimer.textContent = `GW${nextDeadline.gw}: ${text}`;
+      wrap.title = `GW${nextDeadline.gw} Deadline: ${nextDeadline.localStr}`;
     }
   }
 
@@ -299,8 +294,8 @@
     mount.innerHTML = `
       <header class="fpl-nav-root">
         <div class="fpl-nav-bar">
-          <a href="index.html" class="fpl-brand-box" aria-label="">
-            
+          <a href="index.html" class="fpl-brand-box" aria-label="FPL Form Home">
+            ${CRYSTAL_BALL_SVG}
           </a>
 
           <nav class="fpl-desktop-items" aria-label="Main navigation">
@@ -312,7 +307,6 @@
 
           <div class="fpl-mobile-strip">
             <span class="fpl-mobile-title">FPL Form</span>
-            <span id="fpl-mobile-gw-timer" class="fpl-mobile-gw">GW --</span>
             <button
               id="fpl-mobile-ham"
               type="button"
