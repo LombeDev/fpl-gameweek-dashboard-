@@ -1470,3 +1470,70 @@ document.addEventListener("click", (e) => {
 });
 
 document.addEventListener("DOMContentLoaded", highlightCurrentPageNav);
+
+
+
+let activePitchView = false;
+
+function toggleActivePitchView() {
+  activePitchView = !activePitchView;
+  const toggleEl = document.getElementById("active-pitch-toggle");
+  const listWrap = document.getElementById("active-squad-list-container");
+  const pitchWrap = document.getElementById("active-squad-pitch-container");
+
+  if (toggleEl) {
+    toggleEl.classList.toggle("active", activePitchView);
+    toggleEl.setAttribute("aria-checked", String(activePitchView));
+  }
+  if (listWrap) listWrap.classList.toggle("hidden", activePitchView);
+  if (pitchWrap) {
+    pitchWrap.classList.toggle("hidden", !activePitchView);
+    if (activePitchView) {
+      renderPitchIntoContainer("active-squad-pitch-container", window.currentActiveManagerPicks || []);
+    }
+  }
+}
+
+function renderPitchIntoContainer(containerId, picks = []) {
+  const el = document.getElementById(containerId);
+  if (!el) return;
+
+  const sorted = [...picks].sort((a, b) => (a.position || 99) - (b.position || 99));
+  const starters = sorted.filter((p) => (p.position || 1) <= 11);
+  const bench = sorted.filter((p) => (p.position || 1) > 11);
+
+  const lines = [1, 2, 3, 4].map((typeId) => starters.filter((p) => p.element_type === typeId));
+
+  const cardHtml = (p, isBench = false) => {
+    const badge = p.is_captain
+      ? `<span class="pitch-cap-badge">C</span>`
+      : p.is_vice_captain
+      ? `<span class="pitch-cap-badge">V</span>`
+      : "";
+    const pts = isBench ? (p.points ?? 0) : (p.points ?? 0) * (p.is_captain ? 2 : 1);
+    return `
+      <div class="pitch-player-card">
+        <div class="pitch-shirt-wrap">
+          ${badge}
+          <svg width="30" height="26" viewBox="0 0 36 32" aria-hidden="true">
+            <path d="M10 4L3 9L7 15L10 12V28H26V12L29 15L33 9L26 4L22 7C20.5 8.5 15.5 8.5 14 7L10 4Z" fill="${p.shirtColor || "#dc2626"}" stroke="#111827" stroke-width="2"/>
+          </svg>
+        </div>
+        <div class="pitch-name-tag">${p.name || "Player"}</div>
+        <div class="pitch-pts-tag${isBench ? " is-sub" : ""}">${pts} pts</div>
+      </div>
+    `;
+  };
+
+  el.innerHTML = `
+    <div class="fpl-pitch-board">
+      ${lines.map((grp) => grp.length ? `<div class="pitch-line-row">${grp.map((p) => cardHtml(p, false)).join("")}</div>` : "").join("")}
+      ${bench.length ? `
+        <div class="pitch-bench-strip">
+          <div class="pitch-bench-label">Bench</div>
+          <div class="pitch-line-row">${bench.map((p) => cardHtml(p, true)).join("")}</div>
+        </div>
+      ` : ""}
+    </div>
+  `;
+}
