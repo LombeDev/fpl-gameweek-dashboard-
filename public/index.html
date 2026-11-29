@@ -142,12 +142,66 @@
   <!-- VIEW 2: MAIN 4-COLUMN LIVE FPL DASHBOARD -->
   <section id="dashboard-view" class="hidden min-h-screen flex flex-col bg-[#181a1d]">
     <header class="bg-[#111317] border-b border-[#2c3037] px-3 py-2 flex items-center justify-between gap-2">
-      <div class="flex items-center gap-3">
-        <div class="fpl-logo-box" onclick="switchToLanding()" title="Switch team / Back to login">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <!-- Mobile Top Hamburger Menu -->
+        <div class="relative flex items-center md:hidden shrink-0">
           <button
-  
+            id="mobile-hamburger-btn"
+            type="button"
+            aria-label="Open navigation menu"
+            aria-expanded="false"
+            aria-controls="mobile-drawer-menu"
+            onclick="toggleMobileMenu()"
+            class="inline-flex items-center justify-center p-2 rounded bg-[#2b2e33] hover:bg-[#353941] text-gray-100 border border-[#454b55] cursor-pointer"
+          >
+            <svg id="hamburger-icon-open" class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <line x1="3" y1="6" x2="21" y2="6" />
+              <line x1="3" y1="12" x2="21" y2="12" />
+              <line x1="3" y1="18" x2="21" y2="18" />
+            </svg>
+            <svg id="hamburger-icon-close" class="hidden w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <line x1="18" y1="6" x2="6" y2="18" />
+              <line x1="6" y1="6" x2="18" y2="18" />
+            </svg>
+          </button>
+
+          <nav
+            id="mobile-drawer-menu"
+            aria-label="Mobile navigation"
+            class="hidden absolute left-0 top-full mt-2 w-48 rounded-md bg-[#181a1d] border border-[#3d424a] shadow-xl py-1.5 z-50"
+          >
+            <a href="index.html" data-page="home" class="mobile-nav-link flex items-center gap-2.5 px-3.5 py-2 text-xs font-semibold text-gray-200 hover:bg-[#2b2e33]">
+              <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M3 10.5L12 3l9 7.5" />
+                <path d="M5 9.5V20a1 1 0 0 0 1 1h4v-6h4v6h4a1 1 0 0 0 1-1V9.5" />
+              </svg>
+              <span>Home</span>
+            </a>
+            <a href="fdr.html" data-page="fdr" class="mobile-nav-link flex items-center gap-2.5 px-3.5 py-2 text-xs font-semibold text-gray-200 hover:bg-[#2b2e33]">
+              <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="3" y="4" width="18" height="16" rx="2" />
+                <path d="M3 10h18" />
+                <path d="M9 10v10" />
+              </svg>
+              <span>FDR</span>
+            </a>
+            <a href="prices.html" data-page="prices" class="mobile-nav-link flex items-center gap-2.5 px-3.5 py-2 text-xs font-semibold text-gray-200 hover:bg-[#2b2e33]">
+              <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M6 9H4a2 2 0 0 1-2-2V5h4" />
+                <path d="M18 9h2a2 2 0 0 0 2-2V5h-4" />
+                <path d="M6 4h12v6a6 6 0 0 1-12 0V4Z" />
+                <path d="M12 16v4" />
+                <path d="M8 20h8" />
+              </svg>
+              <span>Prices</span>
+            </a>
+          </nav>
+        </div>
+
+        <div class="fpl-logo-box cursor-pointer" onclick="switchToLanding()" title="Switch team / Back to login">
           <div class="fpl-logo-banner-sm">KOPALA FPL GAMEWEEK</div>
         </div>
+
         <div class="hidden sm:flex items-center gap-2 text-xs text-gray-300">
           <span id="header-team-id-pill" class="bg-[#23262b] border border-[#3d424a] text-[#3ea6ff] font-bold px-2 py-0.5 rounded">
             -
@@ -176,12 +230,9 @@
           </button>
 
           <div
-                
             id="league-dropdown-menu"
             class="hidden absolute right-0 mt-1 w-80 sm:w-96 bg-[#1e2126] border border-[#454b54] rounded shadow-2xl z-50 overflow-hidden"
           >
-
-         
             <div class="bg-[#15171b] px-3 py-2 border-b border-[#343840] flex items-center justify-between">
               <span id="league-menu-owner-label" class="text-[11px] font-bold uppercase tracking-wider text-gray-300">Your Mini-Leagues</span>
               <span id="league-menu-gw-tag" class="text-[10.5px] text-[#3ea6ff] font-semibold">GW -</span>
@@ -197,11 +248,11 @@
             class="appearance-none bg-[#0084D1] hover:bg-[#0073b8] text-white font-bold text-xs sm:text-sm pl-3.5 pr-7 py-1 rounded cursor-pointer focus:outline-none shadow-sm"
           ></select>
           <span class="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-white text-[10px]">▼</span>
-        
-</span>
         </div>
-           <span id="gw-deadline-countdown" class="text-[11px] font-semibold px-2 py-0.5 rounded bg-[#23262b] border border-[#3d424a] text-[#4ade80] whitespace-nowrap">
-  Deadline: --
+
+        <span id="gw-deadline-countdown" class="text-[11px] font-semibold px-2 py-0.5 rounded bg-[#23262b] border border-[#3d424a] text-[#4ade80] whitespace-nowrap">
+          Deadline: --
+        </span>
       </div>
     </header>
 
@@ -492,45 +543,5 @@
   </section>
 
   <script src="app.js"></script>
-
-
-  <nav class="mobile-bottom-nav" aria-label="Primary mobile navigation">
-  <a href="#home" class="nav-item active" data-page="home" aria-current="page">
-    <span class="nav-icon">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-        <path d="M3 10.5L12 3l9 7.5" />
-        <path d="M5 9.5V20a1 1 0 0 0 1 1h4v-6h4v6h4a1 1 0 0 0 1-1V9.5" />
-      </svg>
-    </span>
-    <span class="nav-label">Home</span>
-  </a>
-
-  <a href="fdr.html" class="nav-item" data-page="fdr">
-  <span class="nav-icon">
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-      <rect x="3" y="4" width="18" height="16" rx="2" />
-      <path d="M3 10h18" />
-      <path d="M9 10v10" />
-    </svg>
-  </span>
-  <span class="nav-label">FDR</span>
-</a>
-
-   <a href="prices.html" class="nav-item" data-page="prices">
-    <span class="nav-icon">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-        <path d="M6 9H4a2 2 0 0 1-2-2V5h4" />
-        <path d="M18 9h2a2 2 0 0 0 2-2V5h-4" />
-        <path d="M6 4h12v6a6 6 0 0 1-12 0V4Z" />
-        <path d="M12 16v4" />
-        <path d="M8 20h8" />
-      </svg>
-    </span>
-    <span class="nav-label">Prices</span>
-  </a>
-
-    
-  
-</nav>
 </body>
 </html>
