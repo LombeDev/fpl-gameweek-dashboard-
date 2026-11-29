@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Fixture Difficulty Rating (FDR) — Remaining Fixtures</title>
   <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="nav.css" />
   <style>
     :root {
       color-scheme: dark;
@@ -230,6 +231,7 @@
   </style>
 </head>
 <body>
+  <div id="shared-fpl-nav"></div>
   <header class="fdr-topbar sticky top-0 z-40 bg-[#181a1d] border-b border-[#3d424a] px-3 py-2 flex flex-wrap items-center justify-between gap-2">
     <div class="flex items-center gap-2">
       <a
@@ -550,5 +552,7 @@
       }
     });
   </script>
+
+  <script src="nav.js" defer></script>
 </body>
 </html>
