@@ -84,7 +84,7 @@
 
     .prices-table {
       width: 100%;
-      min-width: 860px;
+      min-width: 960px;
       border-collapse: collapse;
       font-size: 12.5px;
     }
@@ -115,6 +115,14 @@
 
     .prices-table tbody tr:hover {
       background-color: #2f333a;
+    }
+
+    .prices-table tbody tr.owned-row {
+      background-color: #162436;
+    }
+
+    .prices-table tbody tr.owned-row:hover {
+      background-color: #1d314a;
     }
 
     .prices-table tbody td {
@@ -151,9 +159,26 @@
       color: #fca5a5;
     }
 
+    .status-locked {
+      background-color: #3a2e16;
+      color: #fbbf24;
+    }
+
     .status-flat {
       background-color: #2b2e33;
       color: #cbd5e1;
+    }
+
+    .gw-cap-pill {
+      display: inline-block;
+      margin-left: 4px;
+      padding: 1px 5px;
+      border-radius: 3px;
+      font-size: 10px;
+      font-weight: 700;
+      background-color: #2b2e33;
+      color: #93c5fd;
+      border: 1px solid #3d424a;
     }
 
     .pct-pos {
@@ -245,6 +270,14 @@
         background-color: #f1f5f9;
       }
 
+      .prices-table tbody tr.owned-row {
+        background-color: #eff6ff;
+      }
+
+      .prices-table tbody tr.owned-row:hover {
+        background-color: #dbeafe;
+      }
+
       .status-rise-high,
       .status-rise-mid {
         background-color: #dcfce7;
@@ -257,9 +290,20 @@
         color: #991b1b;
       }
 
+      .status-locked {
+        background-color: #fef3c7;
+        color: #92400e;
+      }
+
       .status-flat {
         background-color: #e5e7eb;
         color: #374151;
+      }
+
+      .gw-cap-pill {
+        background-color: #e0e7ff;
+        color: #1e3a8a;
+        border-color: #93c5fd;
       }
 
       .pct-pos,
@@ -295,14 +339,14 @@
           <span id="price-countdown" class="text-lg sm:text-xl font-extrabold tracking-wide text-white">-- : -- : --</span>
         </div>
         <div id="price-update-local-hint" class="text-[11px] text-gray-400">
-          Daily price update check
+          Nightly update at 00:00 UK time
         </div>
       </div>
     </div>
 
     <div class="text-left sm:text-right">
       <div id="price-last-updated" class="text-xs font-semibold text-white">Last updated: --</div>
-      <div class="text-[11px] text-gray-400">(Refreshes from live FPL transfer totals)</div>
+      <div class="text-[11px] text-gray-400">(Official FPL Predictor feed · updates every 15 mins)</div>
     </div>
   </header>
 
@@ -322,8 +366,10 @@
         class="prices-control px-2.5 py-1 text-xs"
       >
         <option value="movers" selected>Risers &amp; Fallers (|Progress| &ge; 40%)</option>
+        <option value="squad" id="opt-my-squad" disabled>My Squad</option>
         <option value="rises">Likely Rises</option>
         <option value="drops">Likely Drops</option>
+        <option value="locked">Price Locked</option>
         <option value="all">All Players</option>
       </select>
 
@@ -333,12 +379,14 @@
         step="0.1"
         min="3.5"
         max="20.0"
-        placeholder="Bought £m (opt)"
+        placeholder="Manual Bought £m"
         oninput="renderPriceTable()"
-        class="prices-control px-2.5 py-1 text-xs w-32"
-        title="Optional purchase price in £m to calculate your selling price"
+        class="prices-control px-2.5 py-1 text-xs w-36"
+        title="Optional manual purchase price in £m (auto-filled for your squad when logged in)"
       />
     </div>
+
+    <div id="price-source-badge" class="text-[11px] font-semibold text-gray-400"></div>
   </section>
 
   <main class="prices-table-wrap">
@@ -349,7 +397,8 @@
           <th onclick="sortPricesBy('status')">Status &#8597;</th>
           <th onclick="sortPricesBy('progress')">Progress &#8595;</th>
           <th onclick="sortPricesBy('predicted')">Predicted Progress &#8595;</th>
-          <th onclick="sortPricesBy('trend')">Ownership Trend &#8597;</th>
+          <th onclick="sortPricesBy('nextDay')">+24h Proj &#8595;</th>
+          <th onclick="sortPricesBy('trend')">Net Transfers (GW) &#8597;</th>
           <th onclick="sortPricesBy('price')">Current Price &#8597;</th>
           <th onclick="sortPricesBy('purchase')">Purchase Price &#8597;</th>
           <th onclick="sortPricesBy('selling')">Selling Price &#8597;</th>
@@ -357,7 +406,7 @@
       </thead>
       <tbody id="price-changes-tbody">
         <tr>
-          <td colspan="8">
+          <td colspan="9">
             <div class="fpl-spinner-wrap" role="status" aria-label="In progress">
               <div class="fpl-spinner-green"></div>
             </div>
@@ -369,12 +418,16 @@
 
   <script>
     const API_BASE = "/api";
+    const SESSION_KEY = "fpl.session";
 
     const priceState = {
       players: [],
-      sortKey: "progress",
+      ownedIds: new Set(),
+      boughtPriceById: new Map(), // elementId -> purchase price in £m
+      sortKey: "predicted",
       sortDir: "desc",
-      fetchedAt: new Date()
+      fetchedAt: new Date(),
+      usingOfficialFeed: false
     };
 
     function escapeHtml(str) {
@@ -398,7 +451,10 @@
       return res.json();
     }
 
-    function estimateThreshold(ownershipPct, isDrop) {
+    /* -----------------------------------------------------------------------
+       FALLBACK THRESHOLD MODEL (USED ONLY WHEN OFFICIAL FEED IS CALIBRATING)
+       ----------------------------------------------------------------------- */
+    function estimateFallbackThreshold(ownershipPct, isDrop) {
       let base = 24000;
       if (ownershipPct < 1) base = 6500;
       else if (ownershipPct < 3) base = 11500;
@@ -414,6 +470,11 @@
       return base;
     }
 
+    /* -----------------------------------------------------------------------
+       FPL SELLING PRICE RULE:
+       - Rises: you keep £0.1m for every £0.2m gained (50% rounded down)
+       - Falls: selling price drops in full (£0.1m for £0.1m)
+       ----------------------------------------------------------------------- */
     function computeSellingPriceM(currentPriceM, boughtPriceM) {
       if (typeof boughtPriceM !== "number" || Number.isNaN(boughtPriceM) || boughtPriceM <= 0) {
         return null;
@@ -421,8 +482,15 @@
       if (currentPriceM <= boughtPriceM) {
         return currentPriceM;
       }
-      const profitSteps = Math.floor(((currentPriceM - boughtPriceM) * 10) / 2);
-      return Number((boughtPriceM + profitSteps / 10).toFixed(1));
+      const profitTenths = Math.round((currentPriceM - boughtPriceM) * 10);
+      const bankedTenths = Math.floor(profitTenths / 2);
+      return Number((boughtPriceM + bankedTenths / 10).toFixed(1));
+    }
+
+    function isPlayerPriceLocked(el) {
+      if (!el.price_change_locked_until) return false;
+      const lockMs = new Date(el.price_change_locked_until).getTime();
+      return !Number.isNaN(lockMs) && lockMs > Date.now();
     }
 
     function buildPlayerPriceRows(bootstrap) {
@@ -430,7 +498,9 @@
       const posById = new Map((bootstrap.element_types || []).map((p) => [p.id, p]));
       const elements = bootstrap.elements || [];
 
-      return elements.map((el) => {
+      let officialCount = 0;
+
+      const rows = elements.map((el) => {
         const team = teamsById.get(el.team) || {};
         const posObj = posById.get(el.element_type) || {};
         const posShort = posObj.singular_name_short || "MID";
@@ -441,51 +511,86 @@
         const tOut = Number(el.transfers_out_event || 0);
         const netTransfers = tIn - tOut;
 
-        const totalActivity = tIn + tOut;
-        const momentumRatio = totalActivity > 0 ? netTransfers / totalActivity : 0;
-        const projectedNet = netTransfers + netTransfers * (0.04 + Math.max(-0.03, Math.min(0.08, momentumRatio * 0.08)));
+        const locked = isPlayerPriceLocked(el);
+        const lockUntilStr = locked
+          ? new Date(el.price_change_locked_until).toLocaleString([], { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" })
+          : null;
+
+        // Read Official 2026/27 FPL Price Change Predictor fields when available
+        const hasOfficialPercent =
+          el.price_change_percent !== undefined &&
+          el.price_change_percent !== null &&
+          !el.price_change_calibrating;
+
+        const projections = Array.isArray(el.price_change_projections) ? el.price_change_projections : [];
+        const tonightProj = projections.find((p) => Number(p.offset) === 0) || projections[0] || null;
+        const tomorrowProj = projections.find((p) => Number(p.offset) === 1) || null;
 
         let progressPct = 0;
         let predictedPct = 0;
+        let nextDayPct = 0;
+        let likelihoodBand = 0;
 
-        if (netTransfers >= 0) {
-          const riseThresh = estimateThreshold(ownership, false);
-          progressPct = Math.min(250, Number(((netTransfers / riseThresh) * 100).toFixed(1)));
-          predictedPct = Math.min(250, Number(((projectedNet / riseThresh) * 100).toFixed(1)));
+        if (hasOfficialPercent) {
+          officialCount += 1;
+          progressPct = Number(parseFloat(el.price_change_percent) || 0);
+          predictedPct = tonightProj && tonightProj.projected_percent !== undefined
+            ? Number(parseFloat(tonightProj.projected_percent) || progressPct)
+            : progressPct;
+          nextDayPct = tomorrowProj && tomorrowProj.projected_percent !== undefined
+            ? Number(parseFloat(tomorrowProj.projected_percent) || predictedPct)
+            : predictedPct;
+          likelihoodBand = tonightProj && typeof tonightProj.likelihood === "number"
+            ? tonightProj.likelihood
+            : 0;
         } else {
-          const dropThresh = estimateThreshold(ownership, true);
-          const flagFactor = el.status === "i" || el.status === "s" || el.status === "u" ? 1.15 : 1.0;
-          progressPct = Math.max(-250, Number(((netTransfers / dropThresh) * 100 * flagFactor).toFixed(1)));
-          predictedPct = Math.max(-250, Number(((projectedNet / dropThresh) * 100 * flagFactor).toFixed(1)));
+          // Fallback velocity estimate during early-season calibration
+          const totalActivity = tIn + tOut;
+          const momentumRatio = totalActivity > 0 ? netTransfers / totalActivity : 0;
+          const projectedNet = netTransfers + netTransfers * (0.04 + Math.max(-0.03, Math.min(0.08, momentumRatio * 0.08)));
+
+          if (netTransfers >= 0) {
+            const riseThresh = estimateFallbackThreshold(ownership, false);
+            progressPct = Math.min(250, Number(((netTransfers / riseThresh) * 100).toFixed(1)));
+            predictedPct = Math.min(250, Number(((projectedNet / riseThresh) * 100).toFixed(1)));
+          } else {
+            const dropThresh = estimateFallbackThreshold(ownership, true);
+            const flagFactor = el.status === "i" || el.status === "s" || el.status === "u" ? 1.15 : 1.0;
+            progressPct = Math.max(-250, Number(((netTransfers / dropThresh) * 100 * flagFactor).toFixed(1)));
+            predictedPct = Math.max(-250, Number(((projectedNet / dropThresh) * 100 * flagFactor).toFixed(1)));
+          }
+          nextDayPct = predictedPct;
         }
+
+        // Gameweek price-change cap (±£0.3m max per GW)
+        const gwChangeTenths = Number(el.cost_change_event || 0);
+        const maxedRiseForGw = gwChangeTenths >= 3;
+        const maxedDropForGw = gwChangeTenths <= -3;
 
         let statusText = "Unlikely";
         let statusClass = "status-flat";
-        if (predictedPct >= 95 || progressPct >= 100) {
+
+        if (locked) {
+          statusText = `Price locked${lockUntilStr ? ` (${lockUntilStr})` : ""}`;
+          statusClass = "status-locked";
+        } else if (maxedRiseForGw && predictedPct > 0) {
+          statusText = "Max +£0.3m GW cap";
+          statusClass = "status-locked";
+        } else if (maxedDropForGw && predictedPct < 0) {
+          statusText = "Max -£0.3m GW cap";
+          statusClass = "status-locked";
+        } else if (likelihoodBand >= 5 || predictedPct >= 100) {
           statusText = "Very likely to rise";
           statusClass = "status-rise-high";
-        } else if (predictedPct >= 70) {
+        } else if (likelihoodBand === 4 || predictedPct >= 75) {
           statusText = "Likely to rise";
           statusClass = "status-rise-mid";
-        } else if (predictedPct <= -95 || progressPct <= -100) {
+        } else if (likelihoodBand <= -5 || predictedPct <= -100) {
           statusText = "Very likely to drop";
           statusClass = "status-drop-high";
-        } else if (predictedPct <= -70) {
+        } else if (likelihoodBand === -4 || predictedPct <= -75) {
           statusText = "Likely to drop";
           statusClass = "status-drop-mid";
-        }
-
-        let trendLabel = "Flat";
-        let trendClass = "trend-flat";
-        let trendArrow = "&#8594;";
-        if (netTransfers > 250) {
-          trendLabel = "Up";
-          trendClass = "trend-up";
-          trendArrow = "&#8599;";
-        } else if (netTransfers < -250) {
-          trendLabel = "Down";
-          trendClass = "trend-down";
-          trendArrow = "&#8600;";
         }
 
         const currentPriceM = Number(((el.now_cost || 0) / 10).toFixed(1));
@@ -497,24 +602,91 @@
           pos: posShort,
           teamCode: team.code || el.team_code || 0,
           isGk,
+          locked,
+          gwChangeTenths,
           statusText,
           statusClass,
-          progress: progressPct,
-          predicted: predictedPct,
-          trendRank: netTransfers,
-          trendLabel,
-          trendClass,
-          trendArrow,
+          progress: Number(progressPct.toFixed(1)),
+          predicted: Number(predictedPct.toFixed(1)),
+          nextDay: Number(nextDayPct.toFixed(1)),
+          netTransfers,
           price: currentPriceM,
           ownership
         };
       });
+
+      priceState.usingOfficialFeed = officialCount > 0;
+      return rows;
+    }
+
+    async function hydrateUserSquadAndPurchasePrices(bootstrap) {
+      let saved = null;
+      try {
+        saved = JSON.parse(localStorage.getItem(SESSION_KEY) || "null");
+      } catch (_) {}
+
+      const teamId = saved && saved.teamId ? String(saved.teamId) : null;
+      if (!teamId || !/^\d+$/.test(teamId)) return;
+
+      const events = bootstrap.events || [];
+      const currentEv =
+        events.find((e) => e.is_current) ||
+        events.find((e) => e.is_next) ||
+        events[events.length - 1];
+      if (!currentEv) return;
+
+      try {
+        const [picksRes, transfersRes] = await Promise.all([
+          fetchApiJson(`/entry/${teamId}/event/${currentEv.id}/picks/`),
+          fetchApiJson(`/entry/${teamId}/transfers/`)
+        ]);
+
+        const picks = (picksRes && picksRes.picks) || [];
+        const latestBuyByElement = new Map();
+        if (Array.isArray(transfersRes)) {
+          transfersRes.forEach((tr) => {
+            if (tr.element_in && typeof tr.element_in_cost === "number" && !latestBuyByElement.has(tr.element_in)) {
+              latestBuyByElement.set(tr.element_in, Number((tr.element_in_cost / 10).toFixed(1)));
+            }
+          });
+        }
+
+        const elementsById = new Map((bootstrap.elements || []).map((el) => [el.id, el]));
+        picks.forEach((pk) => {
+          priceState.ownedIds.add(pk.element);
+          if (typeof pk.purchase_price === "number") {
+            priceState.boughtPriceById.set(pk.element, Number((pk.purchase_price / 10).toFixed(1)));
+          } else if (latestBuyByElement.has(pk.element)) {
+            priceState.boughtPriceById.set(pk.element, latestBuyByElement.get(pk.element));
+          } else {
+            const el = elementsById.get(pk.element);
+            if (el) {
+              const startCost = (el.now_cost || 0) - (el.cost_change_start || 0);
+              priceState.boughtPriceById.set(pk.element, Number((startCost / 10).toFixed(1)));
+            }
+          }
+        });
+
+        const squadOpt = document.getElementById("opt-my-squad");
+        if (squadOpt && priceState.ownedIds.size > 0) {
+          squadOpt.disabled = false;
+          squadOpt.textContent = `My Squad (${priceState.ownedIds.size})`;
+        }
+      } catch (err) {
+        console.warn("Could not load user squad purchase prices:", err);
+      }
     }
 
     function formatSignedPct(val) {
       if (val > 0) return `<span class="pct-pos">+${val.toFixed(1)}%</span>`;
       if (val < 0) return `<span class="pct-neg">${val.toFixed(1)}%</span>`;
       return `<span class="pct-zero">0.0%</span>`;
+    }
+
+    function formatNetTransfers(net) {
+      if (net > 0) return `<span class="trend-up">&#8599; +${net.toLocaleString()}</span>`;
+      if (net < 0) return `<span class="trend-down">&#8600; ${net.toLocaleString()}</span>`;
+      return `<span class="trend-flat">&#8594; 0</span>`;
     }
 
     function sortPricesBy(key) {
@@ -533,12 +705,18 @@
 
       const q = (document.getElementById("price-search-input")?.value || "").trim().toLowerCase();
       const filterMode = document.getElementById("price-filter-select")?.value || "movers";
-      const boughtRaw = parseFloat(document.getElementById("price-bought-input")?.value || "");
-      const boughtM = !Number.isNaN(boughtRaw) && boughtRaw > 0 ? boughtRaw : null;
+      const manualBoughtRaw = parseFloat(document.getElementById("price-bought-input")?.value || "");
+      const manualBoughtM = !Number.isNaN(manualBoughtRaw) && manualBoughtRaw > 0 ? manualBoughtRaw : null;
 
       let list = priceState.players.filter((p) => {
         if (q && !p.name.toLowerCase().includes(q) && !p.club.toLowerCase().includes(q)) {
           return false;
+        }
+        if (filterMode === "squad") {
+          return priceState.ownedIds.has(p.id);
+        }
+        if (filterMode === "locked") {
+          return p.locked;
         }
         if (filterMode === "movers") {
           return Math.abs(p.progress) >= 40 || Math.abs(p.predicted) >= 40;
@@ -556,27 +734,36 @@
       list.sort((a, b) => {
         if (priceState.sortKey === "name") return a.name.localeCompare(b.name) * dir;
         if (priceState.sortKey === "status") return a.statusText.localeCompare(b.statusText) * dir;
-        if (priceState.sortKey === "trend") return (a.trendRank - b.trendRank) * dir;
+        if (priceState.sortKey === "trend") return (a.netTransfers - b.netTransfers) * dir;
         if (priceState.sortKey === "price") return (a.price - b.price) * dir;
-        if (priceState.sortKey === "predicted") return (a.predicted - b.predicted) * dir;
-        return (a.progress - b.progress) * dir;
+        if (priceState.sortKey === "progress") return (a.progress - b.progress) * dir;
+        if (priceState.sortKey === "nextDay") return (a.nextDay - b.nextDay) * dir;
+        return (a.predicted - b.predicted) * dir;
       });
 
       if (!list.length) {
-        tbody.innerHTML = `<tr><td colspan="8" class="text-center py-6 opacity-75">No matching players in this filter.</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="9" class="text-center py-6 opacity-75">No matching players in this filter.</td></tr>`;
         return;
       }
 
       tbody.innerHTML = list
-        .slice(0, 120)
+        .slice(0, 150)
         .map((p) => {
-          const sellM = computeSellingPriceM(p.price, boughtM);
-          const purchaseDisplay = boughtM !== null ? `&pound;${boughtM.toFixed(1)}m` : "-";
+          const isOwned = priceState.ownedIds.has(p.id);
+          const autoBought = priceState.boughtPriceById.get(p.id) ?? null;
+          const activeBoughtM = manualBoughtM !== null ? manualBoughtM : autoBought;
+          const sellM = computeSellingPriceM(p.price, activeBoughtM);
+
+          const purchaseDisplay = activeBoughtM !== null ? `&pound;${activeBoughtM.toFixed(1)}m` : "-";
           const sellingDisplay = sellM !== null ? `&pound;${sellM.toFixed(1)}m` : "-";
           const shirtUrl = getOfficialShirtUrl(p.teamCode, p.isGk);
 
+          const gwMoveBadge = p.gwChangeTenths !== 0
+            ? `<span class="gw-cap-pill" title="Gameweek price change">${p.gwChangeTenths > 0 ? "+" : ""}${(p.gwChangeTenths / 10).toFixed(1)}m GW</span>`
+            : "";
+
           return `
-            <tr>
+            <tr class="${isOwned ? "owned-row" : ""}">
               <td>
                 <div class="flex items-center gap-2.5">
                   <img
@@ -586,9 +773,13 @@
                     onerror="this.style.visibility='hidden'"
                   />
                   <div>
-                    <div class="font-bold leading-tight">${escapeHtml(p.name)}</div>
+                    <div class="font-bold leading-tight">
+                      ${escapeHtml(p.name)}
+                      ${isOwned ? `<span class="gw-cap-pill">In Squad</span>` : ""}
+                      ${gwMoveBadge}
+                    </div>
                     <div class="text-[11px] text-gray-400 prices-subtext leading-tight">
-                      ${escapeHtml(p.club)} ${escapeHtml(p.pos)}
+                      ${escapeHtml(p.club)} ${escapeHtml(p.pos)} · ${p.ownership.toFixed(1)}% TSB
                     </div>
                   </div>
                 </div>
@@ -598,30 +789,41 @@
               </td>
               <td>${formatSignedPct(p.progress)}</td>
               <td>${formatSignedPct(p.predicted)}</td>
-              <td>
-                <span class="${p.trendClass}">${p.trendArrow} ${escapeHtml(p.trendLabel)}</span>
-              </td>
+              <td>${formatSignedPct(p.nextDay)}</td>
+              <td>${formatNetTransfers(p.netTransfers)}</td>
               <td class="font-bold">&pound;${p.price.toFixed(1)}m</td>
               <td class="text-gray-300 prices-subtext">${purchaseDisplay}</td>
-              <td class="text-gray-300 prices-subtext">${sellingDisplay}</td>
+              <td class="text-gray-300 prices-subtext font-semibold">${sellingDisplay}</td>
             </tr>
           `;
         })
         .join("");
     }
 
-    function getNextPriceUpdateDate() {
+    /* -----------------------------------------------------------------------
+       COUNTDOWN TIMER TO MIDNIGHT UK TIME (00:00 EUROPE/LONDON)
+       ----------------------------------------------------------------------- */
+    function getNextMidnightUkTimestamp() {
       const now = new Date();
-      const target = new Date(Date.UTC(
-        now.getUTCFullYear(),
-        now.getUTCMonth(),
-        now.getUTCDate(),
-        1, 30, 0, 0
-      ));
-      if (now.getTime() >= target.getTime()) {
-        target.setUTCDate(target.getUTCDate() + 1);
-      }
-      return target;
+      const ukNowParts = new Intl.DateTimeFormat("en-GB", {
+        timeZone: "Europe/London",
+        year: "numeric",
+        month: "2-digit",
+        day: "2-digit",
+        hour: "2-digit",
+        minute: "2-digit",
+        second: "2-digit",
+        hour12: false
+      }).formatToParts(now);
+
+      const getPart = (type) => Number(ukNowParts.find((p) => p.type === type)?.value || 0);
+      const ukH = getPart("hour") % 24;
+      const ukM = getPart("minute");
+      const ukS = getPart("second");
+
+      const elapsedTodaySec = ukH * 3600 + ukM * 60 + ukS;
+      const remainingSec = Math.max(1, 86400 - elapsedTodaySec);
+      return Date.now() + remainingSec * 1000;
     }
 
     function updateCountdownClock() {
@@ -629,8 +831,8 @@
       const hint = document.getElementById("price-update-local-hint");
       if (!el) return;
 
-      const target = getNextPriceUpdateDate();
-      const diffMs = Math.max(0, target.getTime() - Date.now());
+      const targetMs = getNextMidnightUkTimestamp();
+      const diffMs = Math.max(0, targetMs - Date.now());
       const totalSec = Math.floor(diffMs / 1000);
       const hrs = String(Math.floor(totalSec / 3600)).padStart(2, "0");
       const mins = String(Math.floor((totalSec % 3600) / 60)).padStart(2, "0");
@@ -638,8 +840,8 @@
 
       el.textContent = `${hrs} : ${mins} : ${secs}`;
       if (hint) {
-        const localTimeStr = target.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
-        hint.textContent = `Next Price Change at: ${localTimeStr} (Local Time)`;
+        const localTimeStr = new Date(targetMs).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+        hint.textContent = `Next Price Change at: ${localTimeStr} (Local Time · 00:00 UK)`;
       }
     }
 
@@ -662,13 +864,22 @@
         const updEl = document.getElementById("price-last-updated");
         if (updEl) updEl.textContent = formatLastUpdated(priceState.fetchedAt);
 
+        await hydrateUserSquadAndPurchasePrices(boot);
         priceState.players = buildPlayerPriceRows(boot);
+
+        const sourceBadge = document.getElementById("price-source-badge");
+        if (sourceBadge) {
+          sourceBadge.textContent = priceState.usingOfficialFeed
+            ? "Source: Official FPL 2026/27 Predictor"
+            : "Source: Live Transfer Velocity Model";
+        }
+
         renderPriceTable();
       } catch (err) {
         console.error(err);
         const tbody = document.getElementById("price-changes-tbody");
         if (tbody) {
-          tbody.innerHTML = `<tr><td colspan="8" class="text-center py-6 text-red-400">${escapeHtml(err.message)}</td></tr>`;
+          tbody.innerHTML = `<tr><td colspan="9" class="text-center py-6 text-red-400">${escapeHtml(err.message)}</td></tr>`;
         }
       }
     });
