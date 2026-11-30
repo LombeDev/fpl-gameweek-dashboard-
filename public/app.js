@@ -537,7 +537,7 @@ function copyShareLink() {
 }
 
 /* =========================================================================
-   SHARED PITCH & PLAYER HELPERS
+   SHARED PITCH & PLAYER HELPERS (USING pitch.svg)
    ========================================================================= */
 function getPlayerInfo(elementId) {
   const el = appState.elementsById.get(elementId) || {};
@@ -615,16 +615,18 @@ function buildPitchHtml(enrichedPicks, options = {}) {
   };
 
   return `
-    <div class="lfpl-pitch-shell">
-      <div class="lfpl-pitch-lines">
-        <div class="lfpl-penalty-box-top"></div>
-        ${lines
-          .map((rowPlayers) =>
-            rowPlayers.length
-              ? `<div class="lfpl-pitch-row">${rowPlayers.map((p) => renderCard(p, false)).join("")}</div>`
-              : ""
-          )
-          .join("")}
+    <div class="lfpl-pitch-wrapper">
+      <div class="lfpl-pitch-svg-stage">
+        <img src="pitch.svg" alt="" aria-hidden="true" class="lfpl-pitch-bg-svg" />
+        <div class="lfpl-pitch-overlay">
+          ${lines
+            .map((rowPlayers, idx) =>
+              rowPlayers.length
+                ? `<div class="lfpl-pitch-row lfpl-line-${idx}">${rowPlayers.map((p) => renderCard(p, false)).join("")}</div>`
+                : ""
+            )
+            .join("")}
+        </div>
       </div>
 
       ${
