@@ -777,3 +777,161 @@ body {
   background-color: #ffffff;
   color: #111827;
 }
+
+
+
+   /* Perspective pitch.svg container */
+.lfpl-pitch-wrapper {
+  border-radius: 8px;
+  overflow: hidden;
+  background-color: #9aa0a6;
+  border: 1px solid #353941;
+  user-select: none;
+}
+
+.lfpl-pitch-svg-stage {
+  position: relative;
+  width: 100%;
+  overflow: hidden;
+}
+
+.lfpl-pitch-bg-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: top center;
+  pointer-events: none;
+  z-index: 0;
+}
+
+.lfpl-pitch-overlay {
+  position: relative;
+  z-index: 1;
+  padding: 14px 8px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.lfpl-pitch-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: flex-start;
+  gap: 8px 10px;
+}
+
+/* Goalkeeper sits slightly higher right at the goal mouth */
+.lfpl-line-0 {
+  margin-top: -4px;
+}
+
+.lfpl-card {
+  width: 82px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  position: relative;
+}
+
+@media (min-width: 640px) {
+  .lfpl-card {
+    width: 94px;
+  }
+}
+
+.lfpl-shirt-stage {
+  position: relative;
+  height: 36px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 2px;
+}
+
+.lfpl-cap-circle {
+  position: absolute;
+  top: -2px;
+  left: -16px;
+  width: 17px;
+  height: 17px;
+  border-radius: 999px;
+  background-color: #111827;
+  color: #ffffff;
+  border: 1.5px solid #ffffff;
+  font-size: 9.5px;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.45);
+}
+
+.lfpl-nameplate {
+  width: 100%;
+  background-color: #181a1f;
+  color: #ffffff;
+  font-size: 10.5px;
+  font-weight: 700;
+  text-align: center;
+  padding: 2px 4px;
+  border-radius: 3px 3px 0 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
+}
+
+.lfpl-pts-strip {
+  width: 100%;
+  background-color: #ffffff;
+  color: #111827;
+  font-size: 11px;
+  font-weight: 800;
+  text-align: center;
+  padding: 1px 4px;
+  border-top: 1px solid #d1d5db;
+  line-height: 1.25;
+}
+
+.lfpl-pts-strip.is-zero-red {
+  background-color: #dc2626;
+  color: #ffffff;
+  border-top-color: #b91c1c;
+}
+
+.lfpl-pct-split {
+  width: 100%;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  font-size: 9.5px;
+  font-weight: 800;
+  line-height: 1.25;
+  border-radius: 0 0 3px 3px;
+  overflow: hidden;
+}
+
+.lfpl-pct-left {
+  background-color: #e5e7eb;
+  color: #0f766e;
+  padding: 1.5px 2px;
+  text-align: center;
+}
+
+.lfpl-pct-right {
+  background-color: #dcfce7;
+  color: #15803d;
+  padding: 1.5px 2px;
+  text-align: center;
+  border-left: 1px solid #cbd5e1;
+}
+
+/* Bench strip below pitch.svg */
+.lfpl-bench-box {
+  background-color: #eef2f6;
+  padding: 8px 6px 6px;
+  border-top: 1px solid #cbd5e1;
+}
