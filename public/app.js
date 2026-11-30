@@ -674,26 +674,71 @@ function buildInlineLeaguePitchDrawer(entryId, row) {
         >
           Collapse
         </button>
+      function buildPitchHtml(enrichedPicks, options = {}) {
+  const showBench = options.showBench !== false;
+  const starters = enrichedPicks.filter((p) => !p.isSub);
+  const subs = enrichedPicks.filter((p) => p.isSub);
+
+  const lines = [
+    starters.filter((p) => p.pos === "GKP"),
+    starters.filter((p) => p.pos === "DEF"),
+    starters.filter((p) => p.pos === "MID"),
+    starters.filter((p) => p.pos === "FWD")
+  ];
+
+  const renderCard = (p, isBench = false) => {
+    const capCircle = p.isCap
+      ? `<span class="lfpl-cap-circle" title="Captain">C</span>`
+      : p.isVice
+      ? `<span class="lfpl-cap-circle" style="background:#374151;" title="Vice Captain">V</span>`
+      : "";
+
+    const zeroRedCls = !isBench && p.displayPts === 0 && p.minutes === 0 ? " is-zero-red" : "";
+    const leftPct = (p.selectedByPercent || 0).toFixed(1);
+    const rightPct = ((p.selectedByPercent || 0) * (p.isCap ? 1.5 : 0.65)).toFixed(1);
+
+    return `
+      <div class="lfpl-card" title="${escapeHtml(p.name)} (${escapeHtml(p.teamShort)}) · ${p.displayPts} pts">
+        <div class="lfpl-shirt-stage">
+          ${capCircle}
+          ${renderOfficialJerseyHtml(p.teamCode, p.isGoalkeeper, "w-9 h-8")}
+        </div>
+        <div class="lfpl-nameplate">${escapeHtml(p.name)}</div>
+        <div class="lfpl-pts-strip${zeroRedCls}">${p.displayPts}</div>
+        <div class="lfpl-pct-split">
+          <div class="lfpl-pct-left">${leftPct}%</div>
+          <div class="lfpl-pct-right">${rightPct}%</div>
+        </div>
+      </div>
+    `;
+  };
+
+  return `
+    <div class="lfpl-pitch-shell">
+      <div class="lfpl-pitch-lines">
+        <div class="lfpl-penalty-box-top"></div>
+        ${lines
+          .map((rowPlayers) =>
+            rowPlayers.length
+              ? `<div class="lfpl-pitch-row">${rowPlayers.map((p) => renderCard(p, false)).join("")}</div>`
+              : ""
+          )
+          .join("")}
       </div>
 
-      ${buildPitchHtml(enriched)}
+      ${
+        showBench && subs.length
+          ? `
+        <div class="lfpl-bench-box">
+          <div class="lfpl-pitch-row">${subs.map((p) => renderCard(p, true)).join("")}</div>
+        </div>
+      `
+          : ""
+      }
+    </div>
+  `;
+}
 
-      <div class="pt-1">
-        <div class="text-[10px] font-bold uppercase tracking-wider text-gray-400 mb-1">
-          Squad Players (${enriched.length})
-        </div>
-        <div class="flex flex-wrap gap-1">
-          ${enriched.map((p) => `
-            <span class="league-player-chip" title="${escapeHtml(p.name)} (${escapeHtml(p.teamShort)}) - ${p.displayPts} pts">
-              ${renderOfficialJerseyHtml(p.teamCode, p.isGoalkeeper, "w-3.5 h-3.5")}
-              <span class="font-semibold">${escapeHtml(p.name)}</span>
-              ${p.isCap ? `<span class="cap-badge">C</span>` : ""}
-              ${p.isVice ? `<span class="cap-badge bg-gray-700">V</span>` : ""}
-              <span class="text-[#4ade80] font-bold">${p.displayPts}</span>
-            </span>
-          `).join("")}
-        </div>
-      </div>
     </div>
   `;
 }
