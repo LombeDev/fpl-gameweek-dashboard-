@@ -614,3 +614,166 @@ body {
     color: #0f172a;
   }
 }
+
+
+
+
+/* LiveFPL-Style Pitch View & Expanded Manager Drawer */
+.lfpl-pitch-shell {
+  position: relative;
+  border-radius: 8px;
+  overflow: hidden;
+  border: 2px solid #22663c;
+  background: linear-gradient(180deg, #27b35c 0%, #22a052 55%, #1d8f48 100%);
+  padding: 12px 8px 10px;
+  user-select: none;
+}
+
+/* White pitch markings */
+.lfpl-pitch-lines {
+  position: relative;
+  border: 2px solid rgba(255, 255, 255, 0.55);
+  border-radius: 4px;
+  padding: 10px 6px 14px;
+}
+
+.lfpl-penalty-box-top {
+  width: 56%;
+  height: 22px;
+  margin: -10px auto 10px;
+  border: 2px solid rgba(255, 255, 255, 0.55);
+  border-top: none;
+}
+
+.lfpl-pitch-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: flex-start;
+  gap: 8px 10px;
+  margin-bottom: 12px;
+}
+
+.lfpl-pitch-row:last-child {
+  margin-bottom: 0;
+}
+
+.lfpl-card {
+  width: 84px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  position: relative;
+}
+
+@media (min-width: 640px) {
+  .lfpl-card {
+    width: 96px;
+  }
+}
+
+.lfpl-shirt-stage {
+  position: relative;
+  height: 36px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 2px;
+}
+
+.lfpl-cap-circle {
+  position: absolute;
+  top: -2px;
+  left: -16px;
+  width: 17px;
+  height: 17px;
+  border-radius: 999px;
+  background-color: #111827;
+  color: #ffffff;
+  border: 1.5px solid #ffffff;
+  font-size: 9.5px;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.45);
+}
+
+.lfpl-nameplate {
+  width: 100%;
+  background-color: #181a1f;
+  color: #ffffff;
+  font-size: 10.5px;
+  font-weight: 700;
+  text-align: center;
+  padding: 2px 4px;
+  border-radius: 3px 3px 0 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
+}
+
+.lfpl-pts-strip {
+  width: 100%;
+  background-color: #ffffff;
+  color: #111827;
+  font-size: 11px;
+  font-weight: 800;
+  text-align: center;
+  padding: 1px 4px;
+  border-top: 1px solid #d1d5db;
+  line-height: 1.25;
+}
+
+.lfpl-pts-strip.is-zero-red {
+  background-color: #dc2626;
+  color: #ffffff;
+  border-top-color: #b91c1c;
+}
+
+.lfpl-pct-split {
+  width: 100%;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  font-size: 9.5px;
+  font-weight: 800;
+  line-height: 1.25;
+  border-radius: 0 0 3px 3px;
+  overflow: hidden;
+}
+
+.lfpl-pct-left {
+  background-color: #e5e7eb;
+  color: #0f766e;
+  padding: 1.5px 2px;
+  text-align: center;
+}
+
+.lfpl-pct-right {
+  background-color: #dcfce7;
+  color: #15803d;
+  padding: 1.5px 2px;
+  text-align: center;
+  border-left: 1px solid #cbd5e1;
+}
+
+/* Bench strip below pitch */
+.lfpl-bench-box {
+  margin-top: 8px;
+  background-color: #eef2f6;
+  border-radius: 6px;
+  padding: 8px 6px 6px;
+  border: 1px solid #cbd5e1;
+}
+
+.lfpl-bench-box .lfpl-nameplate {
+  background-color: #1f242d;
+  color: #ffffff;
+}
+
+.lfpl-bench-box .lfpl-pts-strip:not(.is-zero-red) {
+  background-color: #ffffff;
+  color: #111827;
+}
