@@ -12,7 +12,7 @@ const appState = {
   selectedLeagueId: null,
   standingsView: "Standard View",
   activePitchView: false,
-  oppPitchView: false,
+  oppPitchView: true,
   selectedOpponentId: null,
   expandedLeagueEntryId: null, // Inline expand-down row in mini-league table
   col3Mode: "opponent",
@@ -537,6 +537,110 @@ function copyShareLink() {
 }
 
 /* =========================================================================
+   SHARED PITCH & PLAYER HELPERS
+   ========================================================================= */
+function getPlayerInfo(elementId) {
+  const el = appState.elementsById.get(elementId) || {};
+  const live = appState.livePlayersById.get(elementId) || {};
+  const team = appState.teamsById.get(el.team) || {};
+  const posObj = appState.elementTypesById.get(el.element_type) || {};
+  const liveStats = live.stats || {};
+  const posShort = posObj.singular_name_short || "MID";
+
+  return {
+    id: elementId,
+    name: el.web_name || `#${elementId}`,
+    teamShort: team.short_name || "",
+    teamCode: team.code || el.team_code || 0,
+    pos: posShort,
+    isGoalkeeper: posShort === "GKP",
+    pts: typeof liveStats.total_points === "number" ? liveStats.total_points : (el.event_points || 0),
+    minutes: liveStats.minutes || 0,
+    selectedByPercent: parseFloat(el.selected_by_percent || "0") || 0,
+    stats: liveStats
+  };
+}
+
+function enrichPicksList(picksData) {
+  return ((picksData && picksData.picks) || []).map((pk) => {
+    const info = getPlayerInfo(pk.element);
+    return {
+      ...info,
+      positionSlot: pk.position,
+      isCap: Boolean(pk.is_captain),
+      isVice: Boolean(pk.is_vice_captain),
+      isSub: pk.position > 11,
+      displayPts: pk.position <= 11 ? info.pts * (pk.multiplier || 1) : info.pts
+    };
+  });
+}
+
+function buildPitchHtml(enrichedPicks, options = {}) {
+  const showBench = options.showBench !== false;
+  const starters = enrichedPicks.filter((p) => !p.isSub);
+  const subs = enrichedPicks.filter((p) => p.isSub);
+
+  const lines = [
+    starters.filter((p) => p.pos === "GKP"),
+    starters.filter((p) => p.pos === "DEF"),
+    starters.filter((p) => p.pos === "MID"),
+    starters.filter((p) => p.pos === "FWD")
+  ];
+
+  const renderCard = (p, isBench = false) => {
+    const capCircle = p.isCap
+      ? `<span class="lfpl-cap-circle" title="Captain">C</span>`
+      : p.isVice
+      ? `<span class="lfpl-cap-circle" style="background:#374151;" title="Vice Captain">V</span>`
+      : "";
+
+    const zeroRedCls = !isBench && p.displayPts === 0 && p.minutes === 0 ? " is-zero-red" : "";
+    const leftPct = (p.selectedByPercent || 0).toFixed(1);
+    const rightPct = ((p.selectedByPercent || 0) * (p.isCap ? 1.5 : 0.65)).toFixed(1);
+
+    return `
+      <div class="lfpl-card" title="${escapeHtml(p.name)} (${escapeHtml(p.teamShort)}) · ${p.displayPts} pts">
+        <div class="lfpl-shirt-stage">
+          ${capCircle}
+          ${renderOfficialJerseyHtml(p.teamCode, p.isGoalkeeper, "w-9 h-8")}
+        </div>
+        <div class="lfpl-nameplate">${escapeHtml(p.name)}</div>
+        <div class="lfpl-pts-strip${zeroRedCls}">${p.displayPts}</div>
+        <div class="lfpl-pct-split">
+          <div class="lfpl-pct-left">${leftPct}%</div>
+          <div class="lfpl-pct-right">${rightPct}%</div>
+        </div>
+      </div>
+    `;
+  };
+
+  return `
+    <div class="lfpl-pitch-shell">
+      <div class="lfpl-pitch-lines">
+        <div class="lfpl-penalty-box-top"></div>
+        ${lines
+          .map((rowPlayers) =>
+            rowPlayers.length
+              ? `<div class="lfpl-pitch-row">${rowPlayers.map((p) => renderCard(p, false)).join("")}</div>`
+              : ""
+          )
+          .join("")}
+      </div>
+
+      ${
+        showBench && subs.length
+          ? `
+        <div class="lfpl-bench-box">
+          <div class="lfpl-pitch-row">${subs.map((p) => renderCard(p, true)).join("")}</div>
+        </div>
+      `
+          : ""
+      }
+    </div>
+  `;
+}
+
+/* =========================================================================
    MINI-LEAGUE SELECTOR & STANDINGS WITH INLINE EXPAND-DOWN PITCH VIEW
    ========================================================================= */
 function getUserLeagues() {
@@ -631,20 +735,6 @@ function renderMoveArrow(rank, lastRank) {
   return `<span class="text-gray-400 font-bold text-[11px]">—</span>`;
 }
 
-function enrichPicksList(picksData) {
-  return ((picksData && picksData.picks) || []).map((pk) => {
-    const info = getPlayerInfo(pk.element);
-    return {
-      ...info,
-      positionSlot: pk.position,
-      isCap: Boolean(pk.is_captain),
-      isVice: Boolean(pk.is_vice_captain),
-      isSub: pk.position > 11,
-      displayPts: pk.position <= 11 ? info.pts * (pk.multiplier || 1) : info.pts
-    };
-  });
-}
-
 function buildInlineLeaguePitchDrawer(entryId, row) {
   const cachedPicks = appState.picksCacheByEntry.get(`${entryId}_${appState.gw}`);
   const enriched = enrichPicksList(cachedPicks);
@@ -674,71 +764,26 @@ function buildInlineLeaguePitchDrawer(entryId, row) {
         >
           Collapse
         </button>
-      function buildPitchHtml(enrichedPicks, options = {}) {
-  const showBench = options.showBench !== false;
-  const starters = enrichedPicks.filter((p) => !p.isSub);
-  const subs = enrichedPicks.filter((p) => p.isSub);
-
-  const lines = [
-    starters.filter((p) => p.pos === "GKP"),
-    starters.filter((p) => p.pos === "DEF"),
-    starters.filter((p) => p.pos === "MID"),
-    starters.filter((p) => p.pos === "FWD")
-  ];
-
-  const renderCard = (p, isBench = false) => {
-    const capCircle = p.isCap
-      ? `<span class="lfpl-cap-circle" title="Captain">C</span>`
-      : p.isVice
-      ? `<span class="lfpl-cap-circle" style="background:#374151;" title="Vice Captain">V</span>`
-      : "";
-
-    const zeroRedCls = !isBench && p.displayPts === 0 && p.minutes === 0 ? " is-zero-red" : "";
-    const leftPct = (p.selectedByPercent || 0).toFixed(1);
-    const rightPct = ((p.selectedByPercent || 0) * (p.isCap ? 1.5 : 0.65)).toFixed(1);
-
-    return `
-      <div class="lfpl-card" title="${escapeHtml(p.name)} (${escapeHtml(p.teamShort)}) · ${p.displayPts} pts">
-        <div class="lfpl-shirt-stage">
-          ${capCircle}
-          ${renderOfficialJerseyHtml(p.teamCode, p.isGoalkeeper, "w-9 h-8")}
-        </div>
-        <div class="lfpl-nameplate">${escapeHtml(p.name)}</div>
-        <div class="lfpl-pts-strip${zeroRedCls}">${p.displayPts}</div>
-        <div class="lfpl-pct-split">
-          <div class="lfpl-pct-left">${leftPct}%</div>
-          <div class="lfpl-pct-right">${rightPct}%</div>
-        </div>
-      </div>
-    `;
-  };
-
-  return `
-    <div class="lfpl-pitch-shell">
-      <div class="lfpl-pitch-lines">
-        <div class="lfpl-penalty-box-top"></div>
-        ${lines
-          .map((rowPlayers) =>
-            rowPlayers.length
-              ? `<div class="lfpl-pitch-row">${rowPlayers.map((p) => renderCard(p, false)).join("")}</div>`
-              : ""
-          )
-          .join("")}
       </div>
 
-      ${
-        showBench && subs.length
-          ? `
-        <div class="lfpl-bench-box">
-          <div class="lfpl-pitch-row">${subs.map((p) => renderCard(p, true)).join("")}</div>
-        </div>
-      `
-          : ""
-      }
-    </div>
-  `;
-}
+      ${buildPitchHtml(enriched)}
 
+      <div class="pt-1">
+        <div class="text-[10px] font-bold uppercase tracking-wider text-gray-400 mb-1">
+          Squad Players (${enriched.length})
+        </div>
+        <div class="flex flex-wrap gap-1">
+          ${enriched.map((p) => `
+            <span class="league-player-chip" title="${escapeHtml(p.name)} (${escapeHtml(p.teamShort)}) - ${p.displayPts} pts">
+              ${renderOfficialJerseyHtml(p.teamCode, p.isGoalkeeper, "w-3.5 h-3.5")}
+              <span class="font-semibold">${escapeHtml(p.name)}</span>
+              ${p.isCap ? `<span class="cap-badge">C</span>` : ""}
+              ${p.isVice ? `<span class="cap-badge bg-gray-700">V</span>` : ""}
+              <span class="text-[#4ade80] font-bold">${p.displayPts}</span>
+            </span>
+          `).join("")}
+        </div>
+      </div>
     </div>
   `;
 }
@@ -866,85 +911,6 @@ function renderStandingsTable() {
 /* =========================================================================
    ACTIVE MANAGER PANEL & SQUAD (WITH PITCH VIEW TOGGLE)
    ========================================================================= */
-function getPlayerInfo(elementId) {
-  const el = appState.elementsById.get(elementId) || {};
-  const live = appState.livePlayersById.get(elementId) || {};
-  const team = appState.teamsById.get(el.team) || {};
-  const posObj = appState.elementTypesById.get(el.element_type) || {};
-  const liveStats = live.stats || {};
-  const posShort = posObj.singular_name_short || "MID";
-
-  return {
-    id: elementId,
-    name: el.web_name || `#${elementId}`,
-    teamShort: team.short_name || "",
-    teamCode: team.code || el.team_code || 0,
-    pos: posShort,
-    isGoalkeeper: posShort === "GKP",
-    pts: typeof liveStats.total_points === "number" ? liveStats.total_points : (el.event_points || 0),
-    minutes: liveStats.minutes || 0,
-    selectedByPercent: parseFloat(el.selected_by_percent || "0") || 0,
-    stats: liveStats
-  };
-}
-
-function buildPitchHtml(enrichedPicks) {
-  const starters = enrichedPicks.filter((p) => !p.isSub);
-  const subs = enrichedPicks.filter((p) => p.isSub);
-
-  const lines = [
-    starters.filter((p) => p.pos === "GKP"),
-    starters.filter((p) => p.pos === "DEF"),
-    starters.filter((p) => p.pos === "MID"),
-    starters.filter((p) => p.pos === "FWD")
-  ];
-
-  const renderPitchSlot = (p, isBench = false) => {
-    const capBadge = p.isCap
-      ? `<span class="cap-badge">C</span>`
-      : p.isVice
-      ? `<span class="cap-badge" style="background:#374151;">V</span>`
-      : "";
-
-    return `
-      <div class="flex flex-col items-center w-[64px] sm:w-[74px] text-center">
-        <div class="relative flex items-center justify-center mb-0.5">
-          ${renderOfficialJerseyHtml(p.teamCode, p.isGoalkeeper, "w-7 h-7 sm:w-8 sm:h-8")}
-          ${capBadge ? `<span class="absolute -top-1 -right-2">${capBadge}</span>` : ""}
-        </div>
-        <div class="w-full bg-[#111317] text-white text-[10px] font-bold px-1 py-0.5 rounded-t truncate">
-          ${escapeHtml(p.name)}
-        </div>
-        <div class="w-full ${isBench ? "bg-gray-200 text-gray-900" : "bg-[#00ff87] text-[#111317]"} text-[10px] font-extrabold px-1 py-0.5 rounded-b">
-          ${p.displayPts} pts
-        </div>
-      </div>
-    `;
-  };
-
-  return `
-    <div class="rounded border border-[#255c39] bg-gradient-to-b from-[#237440] to-[#1b5e33] p-2.5 space-y-2.5">
-      ${lines
-        .map((rowPlayers) =>
-          rowPlayers.length
-            ? `<div class="flex flex-wrap justify-center gap-2">${rowPlayers.map((p) => renderPitchSlot(p, false)).join("")}</div>`
-            : ""
-        )
-        .join("")}
-      ${
-        subs.length
-          ? `
-        <div class="pt-2 border-t border-white/20 bg-black/25 rounded p-1.5">
-          <div class="text-[9.5px] font-bold uppercase tracking-wider text-gray-200 mb-1">Bench</div>
-          <div class="flex flex-wrap justify-center gap-2">${subs.map((p) => renderPitchSlot(p, true)).join("")}</div>
-        </div>
-      `
-          : ""
-      }
-    </div>
-  `;
-}
-
 function renderActiveSquadViews() {
   const enriched = enrichPicksList(appState.picksData);
   const tbody = document.getElementById("active-squad-tbody");
