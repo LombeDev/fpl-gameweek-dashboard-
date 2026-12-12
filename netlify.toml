@@ -1,0 +1,11 @@
+[build]
+  publish = "public"
+  command = ""
+  functions = "netlify/functions"
+
+# Every /api/... request goes to the single API function, keeping the rest of the path.
+[[redirects]]
+  from = "/api/*"
+  to = "/.netlify/functions/api/:splat"
+  status = 200
+  force = true

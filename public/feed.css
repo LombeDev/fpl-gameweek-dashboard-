@@ -1,0 +1,423 @@
+/* Phone feed and sign-in: cards, rows and a bottom bar on phones. Two columns from 900px.
+   Scoped to body.fe-body, so it overrides the shared styles on these pages only.
+   Text uses FPL purple on light cards and pale green on dark cards, never plain white or black. */
+
+body.fe-body {
+  --fe-bg: #efeaf2;
+  --fe-card: #ffffff;
+  --fe-dark: #230028;
+  --fe-dark-2: #3a0d43;
+  --fe-line: #e4dbe8;
+  --fe-ink: #37003c;
+  --fe-soft: #6e4f76;
+  --fe-tint: #c9f7dd;
+  --fe-green: #00ff85;
+  --fe-pink: #e90052;
+  --fe-up: #0a7a3c;
+  --fe-down: #c8003f;
+  background: var(--fe-bg);
+  color: var(--fe-ink);
+  font-family: Arial, Helvetica, sans-serif;
+  font-size: 15px;
+}
+
+body.fe-body main.fe-main {
+  max-width: 1100px;
+  margin: 0 auto;
+  padding: 12px 14px 110px;
+}
+
+/* Cards */
+body.fe-body .fe-card {
+  margin-bottom: 14px;
+  padding: 14px;
+  background: var(--fe-card);
+  border: 1px solid var(--fe-line) !important;
+  border-radius: 14px !important;
+}
+body.fe-body .fe-dark {
+  background: var(--fe-dark) !important;
+  border-color: var(--fe-dark-2) !important;
+}
+body.fe-body .fe-dark,
+body.fe-body .fe-dark * {
+  color: var(--fe-tint);
+}
+body.fe-body .fe-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+body.fe-body .fe-head h2 {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 800;
+}
+body.fe-body .fe-head a {
+  font-size: 13px;
+  font-weight: 700;
+}
+body.fe-body .fe-empty {
+  margin: 0 0 8px;
+  color: var(--fe-soft);
+}
+body.fe-body .fe-dark .fe-empty {
+  color: var(--fe-tint);
+}
+body.fe-body .fe-sub {
+  margin: 0;
+  font-size: 12px;
+  color: var(--fe-soft);
+}
+body.fe-body .fe-dark .fe-sub {
+  color: var(--fe-tint);
+  opacity: 0.8;
+}
+body.fe-body .fe-note {
+  font-size: 12px;
+  color: var(--fe-soft);
+}
+
+/* Buttons and links */
+body.fe-body .fe-btn {
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
+  padding: 0 16px;
+  background: var(--fe-green);
+  color: var(--fe-ink);
+  font-weight: 800;
+  text-decoration: none;
+  border-radius: 10px !important;
+}
+
+/* Deadline countdown */
+body.fe-body .fe-gwtag {
+  padding: 4px 10px;
+  background: var(--fe-green);
+  color: var(--fe-dark);
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  border-radius: 6px !important;
+}
+body.fe-body .fe-when {
+  font-size: 13px;
+}
+body.fe-body .fe-units {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  text-align: center;
+  margin-top: 6px;
+}
+body.fe-body .fe-units b {
+  display: block;
+  font-size: 34px;
+  font-weight: 800;
+  line-height: 1.1;
+  color: var(--fe-green);
+  font-variant-numeric: tabular-nums;
+}
+body.fe-body .fe-units small {
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+/* My team summary */
+body.fe-body .fe-teamtop {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 16px;
+  align-items: center;
+  margin-bottom: 12px;
+}
+body.fe-body .fe-dark .fe-big {
+  font-size: 48px;
+  font-weight: 800;
+  line-height: 1;
+  color: var(--fe-green);
+  font-variant-numeric: tabular-nums;
+}
+body.fe-body .fe-teamtop small {
+  font-size: 12px;
+}
+body.fe-body .fe-kvs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px 14px;
+  margin: 0;
+}
+body.fe-body .fe-kvs > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 6px;
+  border-bottom: 1px solid var(--fe-dark-2);
+  padding-bottom: 4px;
+}
+body.fe-body .fe-kvs dt {
+  font-size: 12px;
+}
+body.fe-body .fe-kvs dd {
+  margin: 0;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+body.fe-body .fe-chips {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
+  gap: 8px;
+}
+body.fe-body .fe-chip {
+  padding: 8px;
+  background: var(--fe-dark-2);
+  text-align: center;
+  border-radius: 10px !important;
+}
+body.fe-body .fe-chip b {
+  display: block;
+  font-size: 13px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+body.fe-body .fe-chip span {
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--fe-green);
+}
+
+/* Fixtures: a horizontal row of cards */
+body.fe-body .fe-fxrow {
+  display: flex;
+  gap: 10px;
+  overflow-x: auto;
+  padding-bottom: 4px;
+}
+body.fe-body .fe-fx {
+  min-width: 170px;
+  padding: 12px;
+  background: var(--fe-bg);
+  border: 1px solid var(--fe-line);
+  border-radius: 12px !important;
+}
+body.fe-body .fe-fxline {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  gap: 6px;
+  align-items: center;
+  text-align: center;
+  font-weight: 800;
+  margin-bottom: 6px;
+}
+body.fe-body .fe-fxline span {
+  font-size: 12px;
+  color: var(--fe-soft);
+}
+
+/* Ranked rows (rivals, transfers, points) */
+body.fe-body .fe-rows {
+  list-style: none;
+  margin: 0 0 10px;
+  padding: 0;
+}
+body.fe-body .fe-row {
+  display: grid;
+  grid-template-columns: 30px minmax(0, 1fr) auto;
+  gap: 10px;
+  align-items: center;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--fe-line);
+}
+body.fe-body .fe-dark .fe-row {
+  border-bottom-color: var(--fe-dark-2);
+}
+body.fe-body .fe-row > :nth-child(2) {
+  min-width: 0;
+}
+body.fe-body .fe-rank {
+  font-weight: 800;
+  color: var(--fe-pink);
+}
+body.fe-body .fe-dark .fe-rank {
+  color: var(--fe-green);
+}
+body.fe-body .fe-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 700;
+}
+body.fe-body .fe-num {
+  font-weight: 800;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+body.fe-body .fe-num small {
+  display: block;
+  font-weight: 500;
+}
+body.fe-body .fe-up {
+  color: var(--fe-up);
+}
+body.fe-body .fe-down {
+  color: var(--fe-down);
+}
+
+/* Bottom bar: phones only */
+body.fe-body .fe-bottom {
+  display: none;
+}
+@media (max-width: 899px) {
+  body.fe-body .fe-bottom {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 800;
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    background: var(--fe-dark);
+    border-top: 2px solid var(--fe-pink);
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+  }
+  body.fe-body .fe-bottom a,
+  body.fe-body .fe-bottom button {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 58px;
+    padding: 6px 2px;
+    background: transparent;
+    border: 0;
+    color: var(--fe-tint);
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    text-decoration: none;
+  }
+  body.fe-body .fe-bottom [aria-current="page"] {
+    color: var(--fe-green);
+  }
+}
+
+/* Desktop: two columns of cards, with the team card across the top. */
+@media (min-width: 900px) {
+  body.fe-body .fe-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 14px;
+    align-items: start;
+  }
+  body.fe-body .fe-grid .fe-card {
+    margin-bottom: 0;
+  }
+  body.fe-body .fe-team {
+    grid-column: 1 / -1;
+  }
+}
+
+/* ===== Sign-in ===== */
+body.fe-auth main.fe-login {
+  max-width: 420px;
+  margin: 0 auto;
+  padding: 36px 14px 40px;
+}
+body.fe-auth .fe-logo {
+  display: block;
+  margin-bottom: 18px;
+  text-align: center;
+  font-size: 34px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  color: var(--fe-pink);
+  text-decoration: none;
+}
+body.fe-auth .fe-login-card {
+  padding: 0;
+  overflow: hidden;
+}
+body.fe-auth .fe-tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  background: var(--fe-bg);
+  border-bottom: 1px solid var(--fe-line);
+}
+body.fe-auth .fe-tabs button {
+  min-height: 48px;
+  border: 0;
+  background: transparent;
+  color: var(--fe-soft);
+  font-size: 15px;
+  font-weight: 700;
+  cursor: pointer;
+}
+body.fe-auth .fe-tabs button[aria-selected="true"] {
+  background: var(--fe-card);
+  color: var(--fe-ink);
+}
+body.fe-auth .fe-panel {
+  padding: 20px 16px 22px;
+}
+body.fe-auth .fe-form {
+  display: grid;
+  gap: 8px;
+}
+body.fe-auth .fe-form label {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--fe-soft);
+}
+body.fe-auth .fe-form input {
+  min-height: 50px;
+  padding: 0 14px;
+  border: 1px solid #b9aebf;
+  border-radius: 10px !important;
+  background: var(--fe-card);
+  color: var(--fe-ink);
+  font-size: 17px;
+}
+body.fe-auth .fe-submit {
+  min-height: 50px;
+  margin-top: 6px;
+  border: 0;
+  border-radius: 10px !important;
+  background: var(--fe-green);
+  color: var(--fe-ink);
+  font-size: 16px;
+  font-weight: 800;
+  cursor: pointer;
+}
+body.fe-auth .fe-submit:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+body.fe-auth .fe-msg {
+  min-height: 1.4em;
+  margin: 10px 0 0;
+  color: var(--fe-pink);
+  font-size: 14px;
+  font-weight: 700;
+}
+body.fe-auth .fe-hint,
+body.fe-auth .fe-steps {
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--fe-soft);
+}
+body.fe-auth .fe-steps {
+  margin: 0;
+  padding-left: 20px;
+}
+body.fe-auth .fe-steps li {
+  margin-bottom: 8px;
+}
+body.fe-auth .fe-hint a {
+  color: var(--fe-pink);
+  font-weight: 700;
+}

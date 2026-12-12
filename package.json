@@ -1,0 +1,16 @@
+{
+  "name": "fpl-site",
+  "private": true,
+  "version": "1.0.0",
+  "scripts": {
+    "build": "echo \"No build step: public/ is served as it is\""
+  },
+  "dependencies": {
+    "@netlify/blobs": "^8.0.0",
+    "@netlify/functions": "^2.8.0"
+  },
+  "devDependencies": {
+    "typescript": "^5.4.0",
+    "@types/node": "^20.0.0"
+  }
+}

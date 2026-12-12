@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <title>Sign in · FPL</title>
+  <meta name="description" content="Sign in with your FPL team ID to see your team, rank and league.">
+  <link rel="stylesheet" href="/style.css">
+  <link rel="stylesheet" href="/feed.css">
+  <script src="/app.js" defer></script>
+  <script src="/login.js" defer></script>
+</head>
+<body data-page="auth" class="fe-body fe-auth">
+  <main class="fe-login">
+    <a class="fe-logo" href="/feed">FPL</a>
+
+    <div class="fe-card fe-login-card">
+      <div class="fe-tabs" role="tablist" aria-label="Sign in options">
+        <button type="button" role="tab" id="tab-existing" aria-selected="true" aria-controls="panel-existing">Existing user</button>
+        <button type="button" role="tab" id="tab-new" aria-selected="false" aria-controls="panel-new">New here</button>
+      </div>
+
+      <section class="fe-panel" id="panel-existing" role="tabpanel" aria-labelledby="tab-existing">
+        <form id="login-form" class="fe-form">
+          <label for="team-id">FPL team ID</label>
+          <input id="team-id" inputmode="numeric" autocomplete="off" placeholder="1234567">
+          <button type="submit" id="submit" class="fe-submit">Sign in</button>
+        </form>
+        <p class="fe-msg" id="msg" role="status"></p>
+        <p class="fe-hint">Your team ID is your account, so no password is needed. <a href="https://fantasy.premierleague.com/" target="_blank" rel="noopener">Find your ID on the FPL site</a>.</p>
+      </section>
+
+      <section class="fe-panel" id="panel-new" role="tabpanel" aria-labelledby="tab-new" hidden>
+        <ol class="fe-steps">
+          <li>Open the FPL website and go to your team's points page.</li>
+          <li>Your team ID is the number in the web address, after <em>/entry/</em>.</li>
+          <li>Come back here, stay on Existing user, and enter it to sign in.</li>
+        </ol>
+      </section>
+    </div>
+  </main>
+</body>
+</html>

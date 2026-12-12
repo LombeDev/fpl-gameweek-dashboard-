@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <title>Feed · FPL</title>
+  <meta name="description" content="Your FPL feed: the deadline, your team, upcoming fixtures, rivals, transfers and points for this gameweek.">
+  <link rel="stylesheet" href="/style.css">
+  <link rel="stylesheet" href="/feed.css">
+  <script src="/app.js" defer></script>
+  <script src="/menu.js" defer></script>
+  <script src="/feed.js" defer></script>
+</head>
+<body data-page="feed" class="fe-body">
+  <header class="site">
+    <a class="brand" href="/feed">FPL</a>
+    <nav id="nav" aria-label="Main"></nav>
+  </header>
+
+  <main class="fe-main">
+    <section class="fe-card fe-dark fe-deadline" id="fe-deadline" aria-label="Deadline"></section>
+
+    <div class="fe-grid">
+      <section class="fe-card fe-dark fe-team" aria-labelledby="fe-team-h">
+        <div class="fe-head"><h2 id="fe-team-h">My team</h2><a href="/team">Open</a></div>
+        <div id="fe-team-body"><p class="fe-empty">Loading your team…</p></div>
+      </section>
+
+      <section class="fe-card" aria-labelledby="fe-fx-h">
+        <div class="fe-head"><h2 id="fe-fx-h">Upcoming fixtures</h2><a href="/planner">All fixtures</a></div>
+        <div id="fe-fixtures-body"><p class="fe-empty">Loading fixtures…</p></div>
+      </section>
+
+      <section class="fe-card fe-dark" aria-labelledby="fe-rv-h">
+        <div class="fe-head"><h2 id="fe-rv-h">Rivals</h2><a href="/leagues">League</a></div>
+        <div id="fe-rivals-body"><p class="fe-empty">Loading your league…</p></div>
+      </section>
+
+      <section class="fe-card" aria-labelledby="fe-tr-h">
+        <div class="fe-head"><h2 id="fe-tr-h">Most transferred in</h2><a href="/prices">Prices</a></div>
+        <div id="fe-transfers-body"><p class="fe-empty">Loading transfers…</p></div>
+      </section>
+
+      <section class="fe-card" aria-labelledby="fe-pt-h">
+        <div class="fe-head"><h2 id="fe-pt-h">Top points this gameweek</h2><a href="/stats">Stats</a></div>
+        <div id="fe-points-body"><p class="fe-empty">Loading points…</p></div>
+      </section>
+    </div>
+
+    <p class="fe-note" id="fe-note" role="status"></p>
+  </main>
+
+  <nav class="fe-bottom" aria-label="Quick links">
+    <a href="/feed" aria-current="page">Feed</a>
+    <a href="/leagues">Leagues</a>
+    <a href="/team">Team</a>
+    <a href="/planner">Fixtures</a>
+    <button type="button" id="fe-menu-btn" aria-label="Open menu">Menu</button>
+  </nav>
+
+  <footer>
+    Data from the official Fantasy Premier League API. Not affiliated with the Premier League.
+  </footer>
+</body>
+</html>
